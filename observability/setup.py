@@ -23,7 +23,10 @@ def configure_observability() -> bool:
         from opentelemetry import trace
         from opentelemetry.sdk.resources import Resource
         from opentelemetry.sdk.trace import TracerProvider
-        from opentelemetry.sdk.trace.export import BatchSpanProcessor, ConsoleSpanExporter
+        from opentelemetry.sdk.trace.export import (
+            BatchSpanProcessor,
+            ConsoleSpanExporter,
+        )
 
         service_name = os.getenv("OTEL_SERVICE_NAME", "orchestrator")
         resource = Resource.create({
@@ -37,7 +40,9 @@ def configure_observability() -> bool:
             exporter = ConsoleSpanExporter()
         else:
             try:
-                from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+                from opentelemetry.exporter.otlp.proto.http.trace_exporter import (
+                    OTLPSpanExporter,
+                )
                 endpoint = os.getenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT")
                 exporter = OTLPSpanExporter(endpoint=endpoint) if endpoint else OTLPSpanExporter()
             except ImportError:

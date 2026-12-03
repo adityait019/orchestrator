@@ -1,6 +1,6 @@
 import unittest
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 from google.adk.events.event import Event
 from google.adk.sessions import InMemorySessionService

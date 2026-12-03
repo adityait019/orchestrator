@@ -1,7 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, Request
 import logging
-from pydantic import BaseModel
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Request
 from google.genai.types import Content, Part
+from pydantic import BaseModel
 
 from auth.deps import get_current_user
 
@@ -22,7 +24,7 @@ class AgentResponse(BaseModel):
 async def run_agent(
     payload: AgentRequest,
     request: Request,
-    current_user: dict = Depends(get_current_user),
+    current_user: Annotated[dict, Depends(get_current_user)],
 ):
     session_manager = getattr(request.app.state, "session_manager", None)
     runner = getattr(request.app.state, "runner", None)

@@ -1,13 +1,15 @@
 #websocket/event_processor.py
 from __future__ import annotations
-from tools.helper_downloads import fetch_remote_file
-from websocket.event_normalizer import normalize_event
-from state.models import RemoteAgentState
-from services.concurrency import external_io_semaphore
+
 import asyncio
-import logging
 import hashlib
 import json
+import logging
+
+from services.concurrency import external_io_semaphore
+from state.models import RemoteAgentState
+from tools.helper_downloads import fetch_remote_file
+from websocket.event_normalizer import normalize_event
 
 logger = logging.getLogger(__name__)
 INPUT_REQUIRED_STATES = {
@@ -386,8 +388,10 @@ class EventProcessor:
                 request_text
                 and (
                     clean == request_text
-                    or clean.startswith(request_text + "\n\nUpstream outputs (use these as input):")
-                    or clean.startswith(request_text + "\n\nOriginal user request (use relevant fields;")
+                    or clean.startswith((
+                        request_text + "\n\nUpstream outputs (use these as input):",
+                        request_text + "\n\nOriginal user request (use relevant fields;",
+                    ))
                 )
             )
 
@@ -415,8 +419,8 @@ class EventProcessor:
                         ctx["invocation_ctx"].orch_state.task
                     )
 
-            except Exception:
-                pass
+            except (json.JSONDecodeError, TypeError, ValueError):
+                payload = None
 
             if is_request_echo:
                 clean = ""

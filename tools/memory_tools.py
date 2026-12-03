@@ -1,10 +1,8 @@
-import sqlite3
 import json
-from typing import Dict, Any
-from google.adk.tools import ToolContext, FunctionTool
+import sqlite3
+from typing import Any
 
-
-
+from google.adk.tools import FunctionTool, ToolContext
 
 USER_DB_FILE = "user_preferences.db"
 # ... (code for setup_user_db, save_user_preferences, recall_user_preferences from previous answer) ...
@@ -18,7 +16,7 @@ def setup_user_db():
     print(f"✅ User preferences database '{USER_DB_FILE}' is ready.")
 
 # TODO: implement save_user_preferences tools
-def save_user_preferences(tool_context: ToolContext, new_preferences: Dict[str, Any]) -> str:
+def save_user_preferences(tool_context: ToolContext, new_preferences: dict[str, Any]) -> str:
     user_id = tool_context.session.user_id
     with sqlite3.connect(USER_DB_FILE) as conn:
         for key, value in new_preferences.items():
@@ -28,7 +26,7 @@ def save_user_preferences(tool_context: ToolContext, new_preferences: Dict[str, 
 
 # TODO: implement recall_user_preferences tools
 
-def recall_user_preferences(tool_context: ToolContext) -> Dict[str, Any]:
+def recall_user_preferences(tool_context: ToolContext) -> dict[str, Any]:
     user_id = tool_context.session.user_id
     preferences = {}
     with sqlite3.connect(USER_DB_FILE) as conn:

@@ -18,13 +18,13 @@ DELETE /api/history/sessions/{session_id}   → delete
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from services.chat_history_service import chat_history_service
 from auth.deps import get_current_user
+from services.chat_history_service import chat_history_service
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/history", tags=["chat-history"])
@@ -57,7 +57,7 @@ class _RenameBody(BaseModel):
 async def append_message(
     body: _AppendBody,
     request: Request,
-    identity=Depends(get_current_user),
+    identity: Annotated[dict[str, Any], Depends(get_current_user)],
 ):
     session_manager = request.app.state.session_manager
 
@@ -80,7 +80,7 @@ async def append_message(
 # ────────────────────────────────────────────────────────────────────────────
 
 @router.get("/sessions")
-async def list_sessions(identity=Depends(get_current_user)):
+async def list_sessions(identity: Annotated[dict[str, Any], Depends(get_current_user)]):
 
     sessions = await chat_history_service.list_sessions(
         user_id=identity["user_id"],
@@ -98,7 +98,7 @@ async def list_sessions(identity=Depends(get_current_user)):
 async def get_session(
     session_id: str,
     request: Request,
-    identity=Depends(get_current_user),
+    identity: Annotated[dict[str, Any], Depends(get_current_user)],
 ):
     session_manager = request.app.state.session_manager
 
@@ -128,7 +128,7 @@ async def get_session(
 async def rename_session(
     session_id: str,
     body: _RenameBody,
-    identity=Depends(get_current_user),
+    identity: Annotated[dict[str, Any], Depends(get_current_user)],
 ):
     ok = await chat_history_service.rename_session(
         user_id=identity["user_id"],
@@ -153,7 +153,7 @@ async def rename_session(
 @router.delete("/sessions/{session_id}")
 async def delete_session(
     session_id: str,
-    identity=Depends(get_current_user),
+    identity: Annotated[dict[str, Any], Depends(get_current_user)],
 ):
     ok = await chat_history_service.delete_session(
         user_id=identity["user_id"],

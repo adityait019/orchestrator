@@ -1,8 +1,9 @@
 # services/artifact_service.py
 
-from datetime import datetime, timezone
-from database.models import Artifact
 import logging
+from datetime import UTC, datetime
+
+from database.models import Artifact
 
 logger = logging.getLogger(__name__)
 class ArtifactService:
@@ -48,7 +49,7 @@ class ArtifactService:
                 path=str(path),
                 mime_type=mime_type,
                 file_size=file_size,
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
             )
 
             db.add(artifact)

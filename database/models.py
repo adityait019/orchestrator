@@ -1,25 +1,26 @@
 from datetime import datetime
-from sqlalchemy.dialects.postgresql import JSONB
+from typing import Any, ClassVar
 
 from sqlalchemy import (
-    String,
-    Integer,
-    Text,
-    DateTime,
     Boolean,
+    CheckConstraint,
+    DateTime,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
-    CheckConstraint,
+    Integer,
+    String,
+    Text,
 )
-
-from sqlalchemy.sql import func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import (
     DeclarativeBase,
     Mapped,
     mapped_column,
     relationship,
 )
+from sqlalchemy.sql import func
+
 
 class SessionStatus:
     ACTIVE = "active"
@@ -372,7 +373,7 @@ class Artifact(Base):
 
 class ADKSession(Base):
     __tablename__ = "sessions"
-    __table_args__ = {"info": {"owner": "google_adk", "readonly": True}}
+    __table_args__: ClassVar[dict[str, Any]] = {"info": {"owner": "google_adk", "readonly": True}}
 
     app_name: Mapped[str] = mapped_column(String(128), primary_key=True)
     user_id: Mapped[str] = mapped_column(String(128), primary_key=True)

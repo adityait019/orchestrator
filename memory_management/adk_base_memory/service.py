@@ -12,16 +12,20 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, override
 
-from google.adk.memory.base_memory_service import BaseMemoryService, SearchMemoryResponse
+from google.adk.memory.base_memory_service import (
+    BaseMemoryService,
+    SearchMemoryResponse,
+)
 from google.adk.memory.memory_entry import MemoryEntry
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.engine import make_url
-from sqlalchemy.exc import ArgumentError
+from sqlalchemy.exc import ArgumentError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     async_sessionmaker,
@@ -29,10 +33,8 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession as DatabaseSessionFactory
 from sqlalchemy.pool import StaticPool
-from typing_extensions import override
 
-
-from memory_management.adk_base_memory._schemas import Base,StorageMemoryEntry
+from memory_management.adk_base_memory._schemas import Base, StorageMemoryEntry
 
 if TYPE_CHECKING:
     from google.adk.events.event import Event
@@ -89,9 +91,9 @@ class DatabaseMemoryService(BaseMemoryService):
 
             self._engine: AsyncEngine = create_async_engine(db_url, **engine_kwargs)
 
-        except Exception as e:
-            if isinstance(e, ArgumentError):
-                raise ValueError(f"Invalid database URL format: '{db_url}'") from e
+        except ArgumentError as e:
+            raise ValueError(f"Invalid database URL format: '{db_url}'") from e
+        except (SQLAlchemyError, ValueError, TypeError) as e:
             raise ValueError(f"Failed to create database engine for URL '{db_url}'.") from e
 
         self._session_factory: async_sessionmaker[DatabaseSessionFactory] = (
@@ -262,7 +264,8 @@ class DatabaseMemoryService(BaseMemoryService):
             try:
                 from google.genai import types
                 content = types.Content.model_validate(row.content)
-            except Exception:
+            except (ValidationError, TypeError, ValueError) as exc:
+                logging.getLogger(__name__).debug("Skipping malformed memory row: %s", exc)
                 continue
 
             text = ""

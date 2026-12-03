@@ -1,6 +1,7 @@
 # from sqlalchemy.ext.asyncio import create_async_engine
 # import os
 # from dotenv import load_dotenv
+
 # load_dotenv()
 
 # DATABASE_URL=os.getenv("DATABASE_URL","")
@@ -34,10 +35,10 @@ import logging
 import os
 import socket
 from pathlib import Path
-from typing import Optional
 
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from dotenv import load_dotenv
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 load_dotenv()
 logger = logging.getLogger(__name__)
@@ -61,7 +62,7 @@ def _pg_reachable(url: str, timeout: float = 1.5) -> bool:
         )
         s.close()
         return True
-    except Exception:
+    except (OSError, ValueError):
         return False
 
 
@@ -69,12 +70,12 @@ DBMODE         = _dbmode()
 DATABASE_URL   = os.getenv("DATABASE_URL", "").strip()
 JSON_DATA_DIR  = Path(os.environ.get("JSON_DATA_DIR", "data"))
 
-engine: Optional[AsyncEngine] = None
+engine: AsyncEngine | None = None
 IS_LOCAL    = False
 IS_POSTGRES = False
 
 
-def _build_engine(url: str) -> Optional[AsyncEngine]:
+def _build_engine(url: str) -> AsyncEngine | None:
     try:
         return create_async_engine(
             url,
@@ -84,7 +85,7 @@ def _build_engine(url: str) -> Optional[AsyncEngine]:
             max_overflow=int(os.getenv("DB_MAX_OVERFLOW", "10")),
             pool_timeout=float(os.getenv("DB_POOL_TIMEOUT_SECONDS", "30")),
         )
-    except Exception as e:
+    except (SQLAlchemyError, ValueError, TypeError) as e:
         logger.warning("[db] create_async_engine failed: %s", e)
         return None
 

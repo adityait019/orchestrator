@@ -23,10 +23,10 @@ import hashlib
 import hmac
 import os
 import time
-from typing import Optional
 
 from fastapi import Cookie, FastAPI, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
+from sqlalchemy.exc import SQLAlchemyError
 
 from api.ip_utils import check_access, get_client_ip
 
@@ -61,11 +61,11 @@ def _verify_token(token: str) -> bool:
         if time.time() - ts > ttl:
             return False
         return hmac.compare_digest(sig, _sign(ts))
-    except Exception:
+    except (ValueError, TypeError, AttributeError):
         return False
 
 
-def _require_auth(request: Request, tok: Optional[str]) -> None:
+def _require_auth(request: Request, tok: str | None) -> None:
     cfg = _cfg()
     ip  = get_client_ip(request)
     check_access(ip, cfg["access"], "Admin panel")
@@ -612,7 +612,7 @@ async def panel_logout():
 
 @orch_panel_app.get("/", response_class=HTMLResponse)
 async def panel_dashboard(request: Request, *,
-                           __orch_ctrl: Optional[str] = Cookie(default=None)):
+                           __orch_ctrl: str | None = Cookie(default=None)):
     cfg = _cfg()
     ip  = get_client_ip(request)
     check_access(ip, cfg["access"], "Admin panel")
@@ -625,7 +625,7 @@ async def panel_dashboard(request: Request, *,
 
 # ── API endpoints ─────────────────────────────────────────────────────────────
 
-def _auth(request: Request, tok: Optional[str]) -> None:
+def _auth(request: Request, tok: str | None) -> None:
     cfg = _cfg()
     ip  = get_client_ip(request)
     check_access(ip, cfg["access"], "Admin panel")
@@ -635,13 +635,18 @@ def _auth(request: Request, tok: Optional[str]) -> None:
 
 @orch_panel_app.get("/api/overview")
 async def api_overview(request: Request, *,
-                       __orch_ctrl: Optional[str] = Cookie(default=None)):
+                       __orch_ctrl: str | None = Cookie(default=None)):
     _auth(request, __orch_ctrl)
     try:
-        from sqlalchemy import select, func, text
+        from sqlalchemy import func, select
+
+        from database.models import (
+            AgentInvocation,
+            AgentRegistry,
+            Artifact,
+            OrchestrationSession,
+        )
         from database.session import AsyncSessionLocal
-        from database.models import (OrchestrationSession, AgentInvocation,
-                                     AgentRegistry, Artifact)
         async with AsyncSessionLocal() as db:
             total_sess   = (await db.execute(select(func.count(OrchestrationSession.id)))).scalar() or 0
             active_sess  = (await db.execute(select(func.count(OrchestrationSession.id))
@@ -687,18 +692,19 @@ async def api_overview(request: Request, *,
             "healthy_agents": healthy,      "total_artifacts": total_art,
             "recent_sessions": recent,
         }
-    except Exception as e:
+    except (SQLAlchemyError, OSError, ValueError, TypeError, RuntimeError) as e:
         return {"error": str(e), "recent_sessions": []}
 
 
 @orch_panel_app.get("/api/sessions")
 async def api_sessions(request: Request, *,
-                       __orch_ctrl: Optional[str] = Cookie(default=None)):
+                       __orch_ctrl: str | None = Cookie(default=None)):
     _auth(request, __orch_ctrl)
     try:
-        from sqlalchemy import select, func
+        from sqlalchemy import func, select
+
+        from database.models import AgentInvocation, OrchestrationSession
         from database.session import AsyncSessionLocal
-        from database.models import OrchestrationSession, AgentInvocation
         async with AsyncSessionLocal() as db:
             q = await db.execute(
                 select(
@@ -724,18 +730,19 @@ async def api_sessions(request: Request, *,
                     "total_tokens": int(row[2] or 0),
                 })
         return {"sessions": sessions}
-    except Exception as e:
+    except (SQLAlchemyError, OSError, ValueError, TypeError, RuntimeError) as e:
         return {"sessions": [], "error": str(e)}
 
 
 @orch_panel_app.get("/api/invocations")
 async def api_invocations(request: Request, *,
-                          __orch_ctrl: Optional[str] = Cookie(default=None)):
+                          __orch_ctrl: str | None = Cookie(default=None)):
     _auth(request, __orch_ctrl)
     try:
         from sqlalchemy import select
-        from database.session import AsyncSessionLocal
+
         from database.models import AgentInvocation
+        from database.session import AsyncSessionLocal
         async with AsyncSessionLocal() as db:
             q = await db.execute(
                 select(AgentInvocation)
@@ -757,18 +764,19 @@ async def api_invocations(request: Request, *,
                 "completed_at": i.completed_at.isoformat() if i.completed_at else None,
             } for i in rows]
         return {"invocations": invocations}
-    except Exception as e:
+    except (SQLAlchemyError, OSError, ValueError, TypeError, RuntimeError) as e:
         return {"invocations": [], "error": str(e)}
 
 
 @orch_panel_app.get("/api/artifacts")
 async def api_artifacts(request: Request, *,
-                        __orch_ctrl: Optional[str] = Cookie(default=None)):
+                        __orch_ctrl: str | None = Cookie(default=None)):
     _auth(request, __orch_ctrl)
     try:
         from sqlalchemy import select
-        from database.session import AsyncSessionLocal
+
         from database.models import Artifact
+        from database.session import AsyncSessionLocal
         async with AsyncSessionLocal() as db:
             q = await db.execute(
                 select(Artifact).order_by(Artifact.id.desc()).limit(200)
@@ -781,18 +789,19 @@ async def api_artifacts(request: Request, *,
                 "created_at": a.created_at.isoformat() if a.created_at else None,
             } for a in rows]
         return {"artifacts": artifacts}
-    except Exception as e:
+    except (SQLAlchemyError, OSError, ValueError, TypeError, RuntimeError) as e:
         return {"artifacts": [], "error": str(e)}
 
 
 @orch_panel_app.get("/api/agents")
 async def api_agents(request: Request, *,
-                     __orch_ctrl: Optional[str] = Cookie(default=None)):
+                     __orch_ctrl: str | None = Cookie(default=None)):
     _auth(request, __orch_ctrl)
     try:
         from sqlalchemy import select
-        from database.session import AsyncSessionLocal
+
         from database.models import AgentRegistry
+        from database.session import AsyncSessionLocal
         async with AsyncSessionLocal() as db:
             q = await db.execute(select(AgentRegistry).order_by(AgentRegistry.id))
             rows = q.scalars().all()
@@ -803,5 +812,5 @@ async def api_agents(request: Request, *,
                                      if a.last_health_check else None,
             } for a in rows]
         return {"agents": agents}
-    except Exception as e:
+    except (SQLAlchemyError, OSError, ValueError, TypeError, RuntimeError) as e:
         return {"agents": [], "error": str(e)}

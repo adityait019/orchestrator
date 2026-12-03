@@ -1,4 +1,4 @@
-from typing import Any, Optional
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -13,8 +13,8 @@ class AgentCreateRequest(BaseModel):
 
 
 class AgentUpdateRequest(BaseModel):
-    host: Optional[str] = None
-    port: Optional[int] = None
-    is_active: Optional[bool] = None
-    is_healthy: Optional[bool] = None
-    agent_card: Optional[dict[str, Any]] = None
+    host: str | None = None
+    port: int | None = None
+    is_active: bool | None = None
+    is_healthy: bool | None = None
+    agent_card: dict[str, Any] | None = None

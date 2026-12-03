@@ -3,14 +3,20 @@ from __future__ import annotations
 
 import asyncio
 import os
+from pathlib import Path
 
 import httpx
 from rich.console import Group
 from rich.live import Live
 
 from .config import CLIConfig, console
-from .ui import (build_leaderboard_table, build_overview_table, build_registry_table,
-                 build_timeseries_table, render_dashboard)
+from .ui import (
+    build_leaderboard_table,
+    build_overview_table,
+    build_registry_table,
+    build_timeseries_table,
+    render_dashboard,
+)
 
 
 async def add_agent(config: CLIConfig, name: str, host: str, port: str) -> None:
@@ -69,13 +75,11 @@ async def upload_file(config: CLIConfig, paths: list[str], session_id: str) -> N
     if not valid_paths:
         console.print("❌ No valid files to upload", style="red")
         return
-    handles = []
     try:
         files = []
         for path in valid_paths:
-            handle = open(path, "rb")
-            handles.append(handle)
-            files.append(("files", (os.path.basename(path), handle, "application/octet-stream")))
+            payload = await asyncio.to_thread(Path(path).read_bytes)
+            files.append(("files", (os.path.basename(path), payload, "application/octet-stream")))
         headers = {
             "Authorization": f"Bearer {config.resolved_access_token}",
             "X-Dev-User-Id": config.user_id,
@@ -95,9 +99,6 @@ async def upload_file(config: CLIConfig, paths: list[str], session_id: str) -> N
             console.print(f"• {file_info.get('file_name', '-')} ({file_info.get('file_size', 0)} bytes)")
     except (OSError, httpx.HTTPError, ValueError) as exc:
         console.print(f"❌ Upload failed: {exc}", style="red")
-    finally:
-        for handle in handles:
-            handle.close()
 
 
 async def fetch_admin_json(client: httpx.AsyncClient, config: CLIConfig, path: str, params=None):

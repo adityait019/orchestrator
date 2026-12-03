@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from typing import Any, AsyncGenerator
+from collections.abc import AsyncGenerator
 
 from a2a.types import Message, Part, Role, TextPart
 from google.adk.a2a.converters.part_converter import convert_genai_part_to_a2a_part

@@ -5,8 +5,9 @@ Key fix: Python's ipaddress raises TypeError (not ValueError) when
 comparing an IPv4 address against an IPv6 network. Catch both.
 """
 from __future__ import annotations
+
 import ipaddress
-import os
+
 from fastapi import HTTPException, Request
 
 # ── Network ranges ────────────────────────────────────────────────────────────

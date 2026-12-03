@@ -3,8 +3,15 @@ import asyncio
 import logging
 from typing import Any
 
+import httpx
+from sqlalchemy.exc import SQLAlchemyError
+
 from agents.agent import root_agent
-from services.agent_loader import fetch_active_agent_rows, build_agents_for_rows, deduplicate_runtime_agents
+from services.agent_loader import (
+    build_agents_for_rows,
+    deduplicate_runtime_agents,
+    fetch_active_agent_rows,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +57,7 @@ async def agent_sync_loop(session_manager: Any, interval: int = 10):
             if added_names:
                 logger.info(f"✅ Added agents: {list(added_names)}")
 
-        except Exception as e:
+        except (httpx.HTTPError, SQLAlchemyError, OSError, ValueError, RuntimeError, TimeoutError) as e:
             logger.error(f"❌ Agent sync failed: {e}")
 
         await asyncio.sleep(interval)

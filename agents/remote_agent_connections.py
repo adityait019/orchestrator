@@ -3,16 +3,16 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, AsyncGenerator, Dict, List, Optional
-
-from pydantic import PrivateAttr
+from collections.abc import AsyncGenerator
+from typing import Any
 
 from google.adk.agents import BaseAgent
 from google.adk.events.event import Event
 from google.genai import types as genai_types
+from pydantic import PrivateAttr
 
-from services.a2a_runtime.adapter import A2AAgentAdapter
 from observability import trace_span
+from services.a2a_runtime.adapter import A2AAgentAdapter
 from services.a2a_runtime.client_manager import A2AClientManager
 
 logger = logging.getLogger(__name__)
@@ -55,11 +55,11 @@ class RemoteServerManager(BaseAgent):
     _client_manager: A2AClientManager = PrivateAttr()
     _adapter: A2AAgentAdapter = PrivateAttr()
 
-    _capabilities: List[str] = PrivateAttr(default_factory=list)
-    _skills: List[str] = PrivateAttr(default_factory=list)
-    _skills_full: List[Dict[str, Any]] = PrivateAttr(default_factory=list)
-    _card_url: Optional[str] = PrivateAttr(default=None)
-    _version: Optional[str] = PrivateAttr(default=None)
+    _capabilities: list[str] = PrivateAttr(default_factory=list)
+    _skills: list[str] = PrivateAttr(default_factory=list)
+    _skills_full: list[dict[str, Any]] = PrivateAttr(default_factory=list)
+    _card_url: str | None = PrivateAttr(default=None)
+    _version: str | None = PrivateAttr(default=None)
 
     def __init__(
         self,
@@ -107,43 +107,43 @@ class RemoteServerManager(BaseAgent):
     # --------------------------------------------------
 
     @property
-    def capabilities(self) -> List[str]:
+    def capabilities(self) -> list[str]:
         return self._capabilities
 
     @capabilities.setter
-    def capabilities(self, value: Optional[List[str]]) -> None:
+    def capabilities(self, value: list[str] | None) -> None:
         self._capabilities = list(value or [])
 
     @property
-    def skills(self) -> List[str]:
+    def skills(self) -> list[str]:
         return self._skills
 
     @skills.setter
-    def skills(self, value: Optional[List[str]]) -> None:
+    def skills(self, value: list[str] | None) -> None:
         self._skills = list(value or [])
 
     @property
-    def skills_full(self) -> List[Dict[str, Any]]:
+    def skills_full(self) -> list[dict[str, Any]]:
         return self._skills_full
 
     @skills_full.setter
-    def skills_full(self, value: Optional[List[Dict[str, Any]]]) -> None:
+    def skills_full(self, value: list[dict[str, Any]] | None) -> None:
         self._skills_full = list(value or [])
 
     @property
-    def card_url(self) -> Optional[str]:
+    def card_url(self) -> str | None:
         return self._card_url
 
     @card_url.setter
-    def card_url(self, value: Optional[str]) -> None:
+    def card_url(self, value: str | None) -> None:
         self._card_url = value
 
     @property
-    def version(self) -> Optional[str]:
+    def version(self) -> str | None:
         return self._version
 
     @version.setter
-    def version(self, value: Optional[str]) -> None:
+    def version(self, value: str | None) -> None:
         self._version = value
 
     async def ensure_metadata(self):
@@ -407,9 +407,7 @@ class RemoteServerManager(BaseAgent):
         file_parts: list[genai_types.Part] = []
 
         for part in parts:
-            if getattr(part, "file_data", None) is not None:
-                file_parts.append(part)
-            elif getattr(part, "inline_data", None) is not None:
+            if getattr(part, "file_data", None) is not None or getattr(part, "inline_data", None) is not None:
                 file_parts.append(part)
 
         if file_parts:
@@ -425,10 +423,7 @@ class RemoteServerManager(BaseAgent):
         stripped = (text or "").strip()
 
         return (
-            stripped.startswith("For context:")
-            or stripped.startswith("[Nexus]")
-            or "`transfer_to_agent`" in stripped
-            or stripped.startswith("[Tool]")
+            stripped.startswith(("For context:", "[Nexus]", "[Tool]")) or "`transfer_to_agent`" in stripped
         )
 
     def _extract_user_message_and_extra_parts(

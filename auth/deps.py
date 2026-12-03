@@ -2,9 +2,10 @@
 import hmac
 import logging
 import os
+from typing import Annotated
 
 import httpx
-from fastapi import Depends, HTTPException, Header
+from fastapi import Depends, Header, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 logger = logging.getLogger(__name__)
@@ -51,7 +52,7 @@ async def verify_token_via_auth_me(token: str) -> dict | None:
 
         try:
             data = res.json()
-        except Exception:
+        except (ValueError, UnicodeDecodeError):
             logger.error("Auth service returned invalid JSON")
             return None
 
@@ -102,7 +103,7 @@ async def get_current_user_from_token(token: str) -> dict:
 # ✅ Dependency for authenticated user
 # --------------------------------------------------
 async def get_current_user(
-    creds: HTTPAuthorizationCredentials = Depends(bearer),
+    creds: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     x_middleware: str | None = Header(default=None),
     x_forwarded_user: str | None = Header(default=None),
     x_forwarded_tenant: str | None = Header(default=None),

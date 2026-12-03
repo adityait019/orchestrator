@@ -1,7 +1,7 @@
 # services/invocation_context.py
 
 from dataclasses import dataclass, field
-from typing import Optional, Dict, Any, Set
+from typing import Any
 
 from state.orchestration_state import OrchestrationState
 
@@ -18,13 +18,13 @@ class AgentRuntime:
     output_tokens: int = 0
     total_tokens: int = 0
 
-    last_emitted_text: Optional[str] = None
+    last_emitted_text: str | None = None
 
-    last_hash: Optional[str] = None
-    last_tool_response: Optional[Any] = None
+    last_hash: str | None = None
+    last_tool_response: Any | None = None
 
-    applied_token_usage_keys: Set[tuple] = field(default_factory=set)  # ✅ ADD — dedupes cumulative token_usage snapshots
-    processed_file_urls: Set[str] = field(default_factory=set)   # ✅ ADD
+    applied_token_usage_keys: set[tuple] = field(default_factory=set)  # ✅ ADD — dedupes cumulative token_usage snapshots
+    processed_file_urls: set[str] = field(default_factory=set)   # ✅ ADD
 
     input_artifacts: list = field(default_factory=list)
     output_artifacts: list = field(default_factory=list)
@@ -35,21 +35,21 @@ class AgentRuntime:
 @dataclass
 class InvocationContext:
     # ✅ runtime tracking
-    runtimes: Dict[int, AgentRuntime] = field(default_factory=dict)
-    active_invocation_id: Optional[int] = None
+    runtimes: dict[int, AgentRuntime] = field(default_factory=dict)
+    active_invocation_id: int | None = None
     # Root invocation for the current prompt/approved plan. Child agent
     # invocations link back to this value through parent_invocation_id.
-    root_invocation_id: Optional[int] = None
+    root_invocation_id: int | None = None
 
     # ✅ orchestration state (MAIN FIX)
-    orch_state: Optional[OrchestrationState] = None
+    orch_state: OrchestrationState | None = None
 
     # ✅ execution planning
-    plan_id: Optional[str] = None
-    task_node_id: Optional[str] = None
+    plan_id: str | None = None
+    task_node_id: str | None = None
 
     # ✅ routing decisions
-    approved_agent: Optional[str] = None
+    approved_agent: str | None = None
 
     # ✅ service references (optional, but OK)
     state_manager: Any = None
@@ -58,6 +58,6 @@ class InvocationContext:
 
     # Correlation identifiers for a complete conversation turn and its graph
     # of planner, invocation, transfer, and A2A events.
-    trace_id: Optional[str] = None
-    turn_id: Optional[str] = None
-    active_span_id: Optional[str] = None
+    trace_id: str | None = None
+    turn_id: str | None = None
+    active_span_id: str | None = None

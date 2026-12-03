@@ -1,14 +1,13 @@
 # helpers_download.py
+import html
 import os
 import re
-import time
-import html
-from pathlib import Path
-from urllib.parse import urlparse, parse_qs, unquote
-import httpx
 import uuid
-import requests
+from pathlib import Path
+from urllib.parse import unquote, urlparse
+
 import aiofiles
+import httpx
 
 DOWNLOAD_ROOT = Path(os.getenv("CLASSIFIER_DOWNLOAD_ROOT", "./downloads"))
 DOWNLOAD_ROOT.mkdir(parents=True, exist_ok=True)

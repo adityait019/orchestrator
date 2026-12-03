@@ -1,12 +1,13 @@
-from typing import Any, Dict, List, Tuple
-from agents.agent import root_agent,BASE_INSTRUCTION
 import logging
+from typing import Any
+
+from agents.agent import BASE_INSTRUCTION, root_agent
 
 logger=logging.getLogger(__name__)
 
 def extract_description_capabilities_skills(
-    card: Dict[str, Any]
-) -> Tuple[str, List[str], List[str], List[Dict[str, Any]]]:
+    card: dict[str, Any]
+) -> tuple[str, list[str], list[str], list[dict[str, Any]]]:
 
     md = card.get("metadata") or {}
 
@@ -23,11 +24,11 @@ def extract_description_capabilities_skills(
     # CAPABILITIES (ENRICHED)
     # -------------------------
     capabilities_raw = card.get("capabilities") or md.get("capabilities")
-    caps: List[str] = []
+    caps: list[str] = []
 
     # ✅ Base capability keys (streaming, extensions etc.)
     if isinstance(capabilities_raw, dict):
-        caps.extend([str(k) for k in capabilities_raw.keys()])
+        caps.extend([str(k) for k in capabilities_raw])
 
         # ✅ Extract deep extension intelligence
         extensions = capabilities_raw.get("extensions", [])
@@ -73,8 +74,8 @@ def extract_description_capabilities_skills(
     # SKILLS (ENRICHED WITH DESCRIPTION)
     # -------------------------
     skills_raw = card.get("skills") or md.get("skills") or []
-    skills: List[str] = []
-    skills_full: List[Dict[str, Any]] = []
+    skills: list[str] = []
+    skills_full: list[dict[str, Any]] = []
 
     if isinstance(skills_raw, list):
         for s in skills_raw:

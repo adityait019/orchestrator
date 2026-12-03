@@ -1,6 +1,6 @@
 # state/orchestration_state.py
 
-from typing import Dict, Any, List, Optional, TypedDict
+from typing import Any, TypedDict
 
 
 class TaskStateDict(TypedDict, total=False):
@@ -16,18 +16,18 @@ class OrchestrationState:
     def __init__(self, data: dict | None = None):
         data = data or {}
 
-        self.current_step: Optional[str] = data.get("current_step")
-        self.active_agent: Optional[str] = data.get("active_agent")
-        self.last_output: Optional[str] = data.get("last_output")
+        self.current_step: str | None = data.get("current_step")
+        self.active_agent: str | None = data.get("active_agent")
+        self.last_output: str | None = data.get("last_output")
 
-        self.artifacts: List[dict] = data.get("artifacts", [])
-        self.memory: Dict[str, Any] = data.get("memory", {})
+        self.artifacts: list[dict] = data.get("artifacts", [])
+        self.memory: dict[str, Any] = data.get("memory", {})
 
-        self.task: Optional[TaskStateDict] = data.get("task")
+        self.task: TaskStateDict | None = data.get("task")
         # Plan state is durable across the approval turn and sequential node
         # execution. ``task`` remains the compatibility view for an active
         # remote A2A continuation.
-        self.plan: Optional[Dict[str, Any]] = data.get("plan")
+        self.plan: dict[str, Any] | None = data.get("plan")
 
     def to_dict(self):
         return {

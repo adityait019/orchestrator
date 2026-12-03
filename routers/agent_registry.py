@@ -1,19 +1,22 @@
-from fastapi import APIRouter, Depends, HTTPException,Header,Request
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-import httpx
-import os
-from datetime import datetime,timezone
-from agent_registry.schemas import AgentHeartbeat
-from database.session import AsyncSessionLocal
-from database.models import AgentRegistry
-from agent_registry.schemas import AddAgentRequest, AgentResponse
-from agents.agent import root_agent
-from services.agent_loader import build_single_agent, fetch_active_agent_rows
 import logging
+from datetime import UTC, datetime
+from typing import Annotated
+
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from agent_registry.schemas import AddAgentRequest, AgentHeartbeat, AgentResponse
+from agents.agent import root_agent
+from auth.deps import verify_admin_token
+from database.models import AgentRegistry
+from database.session import AsyncSessionLocal
+from services.agent_loader import build_single_agent, fetch_active_agent_rows
 from services.agent_runtime import agent_runtime_lock as agent_lock
 from utils.compute_card_hash import compute_agent_card_hash
-from auth.deps import verify_admin_token
+
 # logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
@@ -52,8 +55,8 @@ async def get_db():
 async def add_agent(
     payload: AddAgentRequest,
     request: Request,
-    db: AsyncSession = Depends(get_db),
-    _: None = Depends(verify_admin_token),
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _: Annotated[None, Depends(verify_admin_token)],
 ):
 
     agent_card_url = (
@@ -120,7 +123,7 @@ async def add_agent(
     agent_type = metadata["agent_type"]
     agent_version = metadata["agent_version"]
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     # --------------------------------------------------
     # Check for endpoint reuse
@@ -281,7 +284,7 @@ async def add_agent(
                         f"{existing.name}"
                     )
 
-            except Exception as e:
+            except (httpx.HTTPError, SQLAlchemyError, OSError, ValueError, RuntimeError, LookupError, TimeoutError) as e:
                 logger.warning(
                     f"⚠️ Failed to rebuild "
                     f"{existing.name}: {e}"
@@ -368,7 +371,7 @@ async def add_agent(
                 f"already exists in runtime"
             )
 
-    except Exception as e:
+    except (httpx.HTTPError, SQLAlchemyError, OSError, ValueError, RuntimeError, LookupError, TimeoutError) as e:
         logger.warning(
             f"⚠️ Failed to dynamically attach agent: {e}"
         )
@@ -384,7 +387,7 @@ async def add_agent(
 @router.post("/heartbeat")
 async def heartbeat(
     payload: AgentHeartbeat,
-    db: AsyncSession = Depends(get_db)
+    db: Annotated[AsyncSession, Depends(get_db)]
 ):
     result = await db.execute(
         select(AgentRegistry).where(
@@ -410,7 +413,7 @@ async def heartbeat(
         )
 
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     agent.last_seen = now
     agent.last_health_check = now
@@ -425,7 +428,7 @@ async def heartbeat(
 
 
 @router.get("/active", response_model=list[AgentResponse])
-async def get_active_agents(db: AsyncSession = Depends(get_db)):
+async def get_active_agents(db: Annotated[AsyncSession, Depends(get_db)]):
     # Use the same name-level deduplication as the startup loader so the API,
     # CLI, planner, and Nexus all see the same agent catalog.
     return await fetch_active_agent_rows()
@@ -434,8 +437,8 @@ async def get_active_agents(db: AsyncSession = Depends(get_db)):
 @router.delete("/{agent_name}")
 async def deactivate_agent(
     agent_name:str,
-    db: AsyncSession =Depends(get_db),
-    _:None =Depends(verify_admin_token),
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _: Annotated[None, Depends(verify_admin_token)],
 
 ):
     result=await db.execute(
@@ -467,8 +470,8 @@ async def deactivate_agent(
 async def activate_agent(
     agent_name:str,
     request:Request,
-    db:AsyncSession =Depends(get_db),
-    _: None =Depends(verify_admin_token)
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _: Annotated[None, Depends(verify_admin_token)]
 ):
     result=await db.execute(
         select(AgentRegistry).where(AgentRegistry.name== agent_name)
@@ -495,7 +498,7 @@ async def activate_agent(
                 root_agent.sub_agents.append(agent_instance)
             logger.info(f"✅ Agent {agent.name} activated and added to orchestrator")
 
-    except Exception as e:
+    except (httpx.HTTPError, SQLAlchemyError, OSError, ValueError, RuntimeError, LookupError, TimeoutError) as e:
         logger.warning(f"⚠️ Failed to attach activated agent: {e}")
 
     return{
@@ -503,7 +506,7 @@ async def activate_agent(
     }
 
 @router.get("/total_agents", response_model=list[AgentResponse])
-async def get_all_agents(db: AsyncSession = Depends(get_db)):
+async def get_all_agents(db: Annotated[AsyncSession, Depends(get_db)]):
     result = await db.execute(
         select(AgentRegistry)
     )
@@ -514,8 +517,8 @@ async def get_all_agents(db: AsyncSession = Depends(get_db)):
 @router.delete("/agent_registry/{agent_name}")
 async def delete_agent(
     agent_name: str,
-    db: AsyncSession = Depends(get_db),
-    _: None = Depends(verify_admin_token),
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _: Annotated[None, Depends(verify_admin_token)],
 ):
     # Fetch agent
     result = await db.execute(

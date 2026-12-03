@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 
 from rich import box
-from rich.console import Console, Group
+from rich.console import Console
 from rich.live import Live
 from rich.panel import Panel
 from rich.table import Table

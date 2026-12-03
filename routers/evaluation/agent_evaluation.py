@@ -1,36 +1,16 @@
 
-import json
-import os
-import logging
-from typing import Any, Optional
-import asyncio
-from datetime import datetime, timezone
 
-import httpx
-from fastapi import APIRouter, Depends, HTTPException, Header, Query
+from typing import Annotated
+
+from fastapi import APIRouter, Depends
+from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, case, desc, asc, or_
-from sqlalchemy.exc import IntegrityError
-from math import ceil
-from database.session import AsyncSessionLocal
-from database.models import (
-    AgentRegistry,
-    OrchestrationSession,
-    AgentInvocation,
-    AgentDependency,
-    AgentEvent,
-    Artifact,
-    ADKSession,
-    ADKEvent,
-)
 
-from schemas.admin import (
-    AgentCreateRequest,
-    AgentUpdateRequest,
-)
-
-from agents.agent import root_agent
 from auth.deps import verify_admin_token
+from database.models import (
+    AgentInvocation,
+)
+from database.session import AsyncSessionLocal
 
 
 async def get_db():
@@ -54,8 +34,8 @@ router = APIRouter(
 
 @router.get("/agents")
 async def get_agent_evaluation(
-    db: AsyncSession = Depends(get_db),
-    _: None = Depends(verify_admin_token),
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _: Annotated[None, Depends(verify_admin_token)],
 ):
     # -----------------------------
     # Base Aggregation Query

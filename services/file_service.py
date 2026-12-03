@@ -1,12 +1,11 @@
 # services/file_service.py
 
-import time
 import hashlib
 import hmac
-from urllib.parse import quote
-import uuid
 import logging
-
+import time
+import uuid
+from urllib.parse import quote
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +31,7 @@ class FileService:
         Sign the *exact request path* + expiry.
         This prevents token reuse across users or sessions.
         """
-        msg = f"{path}:{exp}".encode("utf-8")
+        msg = f"{path}:{exp}".encode()
 
         return hmac.new(
             self.secret.encode("utf-8"),

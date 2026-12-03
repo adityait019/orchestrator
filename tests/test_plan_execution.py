@@ -1,7 +1,6 @@
 import asyncio
 import unittest
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 import httpx
 from google.adk.events.event import Event

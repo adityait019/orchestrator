@@ -397,14 +397,19 @@ class PlanExecutionService:
                 if node["agent_name"] not in agent_map:
                     raise RuntimeError(f"Planned agent is no longer available: {node['agent_name']}")
 
-            async def _run_guarded(node: dict[str, Any]):
+            async def _run_guarded(
+                node: dict[str, Any],
+                fallback_parent_id=previous_invocation_id,
+                node_resume_input=resume_input if pending_resume else None,
+                node_resume_id=resume_node_id if pending_resume else None,
+            ):
                 async with sem:
                     return node, await self._execute_single_node(
                         node=node,
                         plan=plan,
                         outputs=dict(outputs),
                         parent_by_node=dict(parent_by_node),
-                        fallback_parent_id=previous_invocation_id,
+                        fallback_parent_id=fallback_parent_id,
                         workflow_id=workflow_id,
                         user_id=user_id,
                         session_id=session_id,
@@ -412,8 +417,8 @@ class PlanExecutionService:
                         processor=processor,
                         invocation_ctx=invocation_ctx,
                         tenant_id=tenant_id,
-                        resume_input=resume_input if pending_resume else None,
-                        resume_node_id=resume_node_id if pending_resume else None,
+                        resume_input=node_resume_input,
+                        resume_node_id=node_resume_id,
                         initial_task=initial_task,
                     )
 

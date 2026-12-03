@@ -1,24 +1,24 @@
 #websocket/websocket_handler.py
+import asyncio
 import json
 import logging
-import asyncio
+import os
 
+from fastapi import HTTPException, WebSocketDisconnect
 from google.genai.types import Content, FunctionResponse, Part
-from fastapi import WebSocketDisconnect, HTTPException
 
-from websocket.ws_emitter import WSEmitter
-from websocket.event_processor import EventProcessor
-from services.invocation_context import InvocationContext, AgentRuntime
-from services.chat_history_service import chat_history_service
-from services.planning_service import PlanningService
-from services.plan_execution_service import PlanExecutionService
 from agents.agent import root_agent
+from auth.deps import get_current_user_from_token
+from observability import trace_span
+from services.chat_history_service import chat_history_service
 from services.concurrency import session_execution_coordinator
 from services.context_broker import ContextBroker
-import os
-from auth.deps import get_current_user_from_token
+from services.invocation_context import AgentRuntime, InvocationContext
+from services.plan_execution_service import PlanExecutionService
+from services.planning_service import PlanningService
 from services.trace_context import TraceContext
-from observability import trace_span
+from websocket.event_processor import EventProcessor
+from websocket.ws_emitter import WSEmitter
 
 logger = logging.getLogger(__name__)
 
@@ -107,6 +107,22 @@ def _log_message_shape(value) -> str:
     return f"<message length={len(text)}>"
 
 
+def _parse_ws_message(raw: str) -> tuple[str | None, str]:
+    """Extract (message_type, prompt) from a WebSocket text frame or plain text fallback."""
+    try:
+        obj = json.loads(raw)
+        message_type = obj.get("type")
+        prompt = (
+            obj.get("prompt")
+            or obj.get("content")
+            or (obj.get("response") if message_type == "user_response" else "")
+            or ""
+        ).strip()
+        return message_type, prompt
+    except (json.JSONDecodeError, AttributeError, TypeError, ValueError):
+        return None, raw.strip()
+
+
 class WebSocketHandler:
 
     def __init__(self, runner, session_manager, workflow_service, agent_service, artifact_service, file_service, state_manager, memory_service=None):
@@ -145,8 +161,8 @@ class WebSocketHandler:
                     try:
                         await processor.process(event, context)
                         logger.info("Processed event: %s", event)
-                    except Exception as exc:
-                        logger.exception("[STREAM ERROR]: %s", exc)
+                    except Exception:
+                        logger.exception("[STREAM ERROR]")
                     finally:
                         await asyncio.sleep(0)
 
@@ -362,7 +378,7 @@ class WebSocketHandler:
         # =========================
         try:
             frame = await asyncio.wait_for(websocket.receive_json(), timeout=AUTH_TIMEOUT_SECONDS)
-        except Exception:
+        except (TimeoutError, WebSocketDisconnect, ValueError, RuntimeError):
             await emitter._safe_send({"type": "auth_failed"})
             await websocket.close(code=4401)
             return
@@ -418,23 +434,11 @@ class WebSocketHandler:
                 except WebSocketDisconnect:
                     logger.info("Client disconnected")
                     break
-                except Exception as e:
-                    logger.exception("Receive failed: %s", e)
+                except Exception:
+                    logger.exception("Receive failed")
                     continue
 
-                message_type = None
-                try:
-                    obj = json.loads(raw)
-                    message_type = obj.get("type")
-                    prompt = (
-                        obj.get("prompt")
-                        or obj.get("content")
-                        or (obj.get("response") if message_type == "user_response" else "")
-                        or ""
-                    ).strip()
-                    
-                except Exception:
-                    prompt = raw.strip()
+                message_type, prompt = _parse_ws_message(raw)
 
                 if not prompt:
                     continue

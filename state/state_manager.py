@@ -1,10 +1,9 @@
 # state/state_manager.py
 
-from collections import OrderedDict
 import logging
 import os
 import threading
-from typing import Dict
+from collections import OrderedDict
 
 from state.models import RemoteAgentState
 from state.orchestration_state import OrchestrationState
@@ -19,7 +18,7 @@ class StateManager:
 
         # ✅ In-memory cache:
         # (user_id, session_id) -> { scope_key:agent_name : RemoteAgentState }
-        self._inmemory_state: OrderedDict[tuple, Dict[str, RemoteAgentState]] = OrderedDict()
+        self._inmemory_state: OrderedDict[tuple, dict[str, RemoteAgentState]] = OrderedDict()
         self._max_cached_states = int(os.getenv("MAX_CACHED_REMOTE_STATES", "5000"))
         self._inmemory_state_lock = threading.RLock()
 

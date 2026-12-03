@@ -1,13 +1,14 @@
+import asyncio
 import hashlib
 import hmac
 import json
 import os
 from pathlib import Path
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from auth.deps import get_current_user
-from pydantic import BaseModel
-from session.session_manager import SessionManager
+
+from fastapi import APIRouter, HTTPException, Request
+
 from auth.auth_schemas import LoginRequest, LoginResponse
+from session.session_manager import SessionManager
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
@@ -20,9 +21,23 @@ def _hash_password(password: str, salt: bytes | None = None) -> str:
     return f"scrypt${salt_bytes.hex()}${digest.hex()}"
 
 
+async def _read_tenants() -> list[dict]:
+    def _load() -> list[dict]:
+        return json.loads(USER_DB_FILE.read_text(encoding="utf-8"))
+
+    return await asyncio.to_thread(_load)
+
+
+async def _write_tenants(tenants: list[dict]) -> None:
+    def _save() -> None:
+        USER_DB_FILE.write_text(json.dumps(tenants, indent=4), encoding="utf-8")
+
+    await asyncio.to_thread(_save)
+
+
 def _verify_password(password: str, stored: str) -> bool:
     if stored.startswith("scrypt$"):
-        _, salt_hex, digest_hex = stored.split("$", 2)
+        _, salt_hex, _digest_hex = stored.split("$", 2)
         expected = _hash_password(password, bytes.fromhex(salt_hex))
         return hmac.compare_digest(expected, stored)
     return hmac.compare_digest(password, stored)
@@ -42,8 +57,7 @@ async def signup(request: Request, login_req: LoginRequest):
 
     # Load tenants
     try:
-        with open(USER_DB_FILE, "r") as f:
-            tenants = json.load(f)
+        tenants = await _read_tenants()
     except FileNotFoundError:
         tenants = []
 
@@ -65,8 +79,7 @@ async def signup(request: Request, login_req: LoginRequest):
         "role": login_req.role,
     })
 
-    with open(USER_DB_FILE, "w") as f:
-        json.dump(tenants, f, indent=4)
+    await _write_tenants(tenants)
 
     return LoginResponse(
         user_id=login_req.user_id,
@@ -79,8 +92,7 @@ async def signup(request: Request, login_req: LoginRequest):
 @router.get("/tenants")
 async def list_tenants():
     try:
-        with open(USER_DB_FILE, "r") as f:
-            tenants = json.load(f)
+        tenants = await _read_tenants()
     except FileNotFoundError:
         tenants = []
     return tenants
@@ -89,8 +101,7 @@ async def list_tenants():
 @router.get("/tenants/{tenant_id}/users")
 async def list_users_for_tenant(tenant_id: str):
     try:
-        with open(USER_DB_FILE, "r") as f:
-            tenants = json.load(f)
+        tenants = await _read_tenants()
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="No tenants found")
 
@@ -105,8 +116,7 @@ async def list_users_for_tenant(tenant_id: str):
 async def login(login_req: LoginRequest):
     # Load tenants
     try:
-        with open(USER_DB_FILE, "r") as f:
-            tenants = json.load(f)
+        tenants = await _read_tenants()
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="No tenants found")
 

@@ -1,9 +1,10 @@
 #services/agent_execution_service.py
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 from sqlalchemy import select
-from database.models import AgentInvocation
-from database.models import AgentEvent
+
+from database.models import AgentEvent, AgentInvocation
 
 
 def _normalize_payload(value):
@@ -126,7 +127,7 @@ class AgentExecutionService:
                 agent_session_id=agent_session_id,
                 step_order=next_step,
                 status="waiting",
-                started_at=datetime.now(timezone.utc),
+                started_at=datetime.now(UTC),
                 input_payload=payload,
 
                 plan_id=plan_id,
@@ -161,7 +162,7 @@ class AgentExecutionService:
 
             if inv:
                 inv.status = "completed"
-                inv.completed_at = datetime.now(timezone.utc)
+                inv.completed_at = datetime.now(UTC)
 
                 # ✅ JSON payload
                 payload = _normalize_payload(output)
@@ -214,7 +215,7 @@ class AgentExecutionService:
 
             if inv:
                 inv.status = "failed"
-                inv.completed_at = datetime.now(timezone.utc)
+                inv.completed_at = datetime.now(UTC)
 
                 # ✅ Structured error
                 inv.output_payload = _normalize_payload({

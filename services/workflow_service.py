@@ -1,8 +1,13 @@
 #services/workflow_service.py
-import uuid
-from datetime import datetime,timezone
-from database.models import OrchestrationSession
+import logging
+from datetime import UTC, datetime
+
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+
+from database.models import OrchestrationSession
+
+logger = logging.getLogger(__name__)
 
 
 class WorkflowService:
@@ -25,7 +30,7 @@ class WorkflowService:
         tenant_id: str | None = None,
         title: str | None = None,
     ):
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
 
         async with self.db() as db:
 
@@ -79,8 +84,9 @@ class WorkflowService:
                 if ws and (not ws.title or ws.title == default_prefix or ws.title == "New conversation"):
                     ws.title = candidate
                     await db.commit()
-        except Exception:
+        except (SQLAlchemyError, OSError, ValueError) as exc:
             # Non-critical metadata update
+            logger.debug("Non-critical workflow title update skipped: %s", exc)
             return
 
     async def complete_workflow(self, workflow_id):
@@ -95,7 +101,7 @@ class WorkflowService:
 
             if ws:
                 ws.status = "completed"
-                ws.completed_at = datetime.now(timezone.utc)
+                ws.completed_at = datetime.now(UTC)
 
                 await db.commit()
 

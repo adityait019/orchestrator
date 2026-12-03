@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 import mimetypes
-from typing import Any, Optional
+from typing import Any
 
 from google.adk.tools import FunctionTool, ToolContext
 from google.genai import types as genai_types
@@ -70,8 +70,8 @@ async def delegate_to_remote_agent(
     task_instruction: str,
     tool_context: ToolContext,
     requires_confirmation: bool = False,
-    confirmation_hint: Optional[str] = None,
-    suggested_options: Optional[list[str]] = None,
+    confirmation_hint: str | None = None,
+    suggested_options: list[str] | None = None,
     use_uploaded_files: bool = False,
 ) -> dict[str, Any]:
     """Delegate a task to any registered A2A remote agent.

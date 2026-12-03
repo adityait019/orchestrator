@@ -16,14 +16,12 @@ Tables
 """
 from __future__ import annotations
 
-import asyncio
 import json
 import os
 import time
-from contextlib import contextmanager
+from collections.abc import Callable
 from pathlib import Path
 from threading import RLock
-from typing import Callable, Dict, List, Optional, Tuple
 
 _DATA_DIR = Path(os.environ.get("JSON_DATA_DIR", "data"))
 
@@ -44,7 +42,7 @@ def _read(path: Path) -> list:
         return []
     try:
         return json.loads(path.read_text(encoding="utf-8")) or []
-    except Exception:
+    except (OSError, json.JSONDecodeError, TypeError, ValueError):
         return []
 
 
@@ -54,13 +52,13 @@ class JsonTable:
 
     def __init__(self, filename: str):
         self._path: Path = _DATA_DIR / filename
-        self._rows: Optional[List[Dict]] = None
+        self._rows: list[dict] | None = None
         self._next_id = 1
         self._lock = RLock()
 
     # ── internal ──────────────────────────────────────────────────────────────
 
-    def _load(self) -> List[Dict]:
+    def _load(self) -> list[dict]:
         if self._rows is None:
             self._rows = _read(self._path)
             if self._rows:
@@ -72,7 +70,7 @@ class JsonTable:
 
     # ── public ────────────────────────────────────────────────────────────────
 
-    def insert(self, doc: Dict) -> Dict:
+    def insert(self, doc: dict) -> dict:
         with self._lock:
             rows = self._load()
             doc = {"id": self._next_id, "created_at": _iso_now(), **doc}
@@ -81,7 +79,7 @@ class JsonTable:
             self._flush()
             return doc
 
-    def update_one(self, predicate: Callable[[Dict], bool], updates: Dict) -> bool:
+    def update_one(self, predicate: Callable[[dict], bool], updates: dict) -> bool:
         with self._lock:
             rows = self._load()
             for i, r in enumerate(rows):
@@ -91,7 +89,7 @@ class JsonTable:
                     return True
             return False
 
-    def upsert(self, predicate: Callable[[Dict], bool], doc: Dict) -> Dict:
+    def upsert(self, predicate: Callable[[dict], bool], doc: dict) -> dict:
         with self._lock:
             rows = self._load()
             for i, r in enumerate(rows):
@@ -101,7 +99,7 @@ class JsonTable:
                     return rows[i]
             return self.insert(doc)
 
-    def delete_where(self, predicate: Callable[[Dict], bool]) -> int:
+    def delete_where(self, predicate: Callable[[dict], bool]) -> int:
         with self._lock:
             rows = self._load()
             before = len(rows)
@@ -109,10 +107,10 @@ class JsonTable:
             self._flush()
             return before - len(self._rows)
 
-    def find(self, predicate: Callable[[Dict], bool]) -> List[Dict]:
+    def find(self, predicate: Callable[[dict], bool]) -> list[dict]:
         return [r for r in self._load() if predicate(r)]
 
-    def find_one(self, predicate: Callable[[Dict], bool]) -> Optional[Dict]:
+    def find_one(self, predicate: Callable[[dict], bool]) -> dict | None:
         for r in self._load():
             if predicate(r):
                 return r
@@ -120,12 +118,12 @@ class JsonTable:
 
     def paginate(
         self,
-        predicate: Callable[[Dict], bool],
+        predicate: Callable[[dict], bool],
         sort_key: str = "created_at",
         reverse: bool = True,
         skip: int = 0,
         limit: int = 50,
-    ) -> Tuple[List[Dict], int]:
+    ) -> tuple[list[dict], int]:
         items = [r for r in self._load() if predicate(r)]
         items.sort(key=lambda r: r.get(sort_key, "") or "", reverse=reverse)
         return items[skip: skip + limit], len(items)

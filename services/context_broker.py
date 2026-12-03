@@ -39,9 +39,7 @@ class ContextBroker:
         if not stripped:
             return True
         return (
-            stripped.startswith("[META:")
-            or stripped.startswith("For context:")
-            or stripped.startswith("[Tool]")
+            stripped.startswith(("[META:", "For context:", "[Tool]"))
             or "`transfer_to_agent`" in stripped
         )
 
@@ -166,5 +164,5 @@ class ContextBroker:
         try:
             encoded = json.dumps(value, default=str)
             return json.loads(encoded[:limit]) if len(encoded) <= limit else encoded[:limit]
-        except Exception:
+        except (TypeError, ValueError, json.JSONDecodeError):
             return str(value)[:limit]

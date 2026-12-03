@@ -1,6 +1,5 @@
 import os
 import unittest
-from types import SimpleNamespace
 from unittest.mock import patch
 
 from fastapi import HTTPException
@@ -53,18 +52,17 @@ class SecurityAndRuntimeTests(unittest.IsolatedAsyncioTestCase):
             os.environ,
             {"DEV_AUTH_ENABLED": "false", "BFF_SHARED_SECRET": "real-secret"},
             clear=False,
-        ):
-            with self.assertRaises(HTTPException) as ctx:
-                await get_current_user(
-                    creds=None,
-                    x_middleware="bff",
-                    x_forwarded_user="spoofed",
-                    x_forwarded_tenant="tenant-x",
-                    x_bff_secret="wrong-secret",
-                    x_dev_user_id=None,
-                    x_dev_tenant_id=None,
-                    x_dev_roles=None,
-                )
+        ), self.assertRaises(HTTPException) as ctx:
+            await get_current_user(
+                creds=None,
+                x_middleware="bff",
+                x_forwarded_user="spoofed",
+                x_forwarded_tenant="tenant-x",
+                x_bff_secret="wrong-secret",
+                x_dev_user_id=None,
+                x_dev_tenant_id=None,
+                x_dev_roles=None,
+            )
         self.assertEqual(ctx.exception.status_code, 401)
 
     async def test_bff_headers_with_matching_secret_succeed(self):

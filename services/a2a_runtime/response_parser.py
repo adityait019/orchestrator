@@ -10,7 +10,6 @@ from a2a.types import (
     Message,
     Task,
     TaskArtifactUpdateEvent,
-    TaskState,
     TaskStatusUpdateEvent,
 )
 
@@ -48,23 +47,21 @@ def _model_dump(obj: Any) -> dict[str, Any] | None:
     if obj is None:
         return None
 
-    try:
-        return obj.model_dump(
-            exclude_none=True,
-            by_alias=True,
-            mode="json",
-        )
-    except Exception:
-        pass
+    if hasattr(obj, "model_dump"):
+        try:
+            return obj.model_dump(exclude_none=True, by_alias=True, mode="json")
+        except (TypeError, ValueError, AttributeError) as exc:
+            logger.debug("model_dump conversion skipped: %s", exc)
 
-    try:
-        return obj.dict(exclude_none=True, by_alias=True)
-    except Exception:
-        pass
+    if hasattr(obj, "dict"):
+        try:
+            return obj.dict(exclude_none=True, by_alias=True)
+        except (TypeError, ValueError, AttributeError) as exc:
+            logger.debug("dict conversion skipped: %s", exc)
 
     try:
         return json.loads(json.dumps(obj, default=str))
-    except Exception:
+    except (TypeError, ValueError, json.JSONDecodeError):
         return {"value": str(obj)}
 
 
@@ -119,7 +116,7 @@ def _extract_interaction_from_text(text: str | None) -> str | None:
             if isinstance(value, str) and value.strip():
                 return value.strip()
 
-    except Exception:
+    except (json.JSONDecodeError, TypeError, ValueError):
         return None
 
     return None

@@ -47,9 +47,8 @@ class SessionExecutionCoordinator:
     @asynccontextmanager
     async def turn(self, user_id: str, session_id: str):
         lock = await self._lock_for(user_id, session_id)
-        async with self._capacity:
-            async with lock:
-                yield
+        async with self._capacity, lock:
+            yield
 
 
 # The application has one coordinator per process. This deliberately avoids

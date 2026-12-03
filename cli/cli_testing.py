@@ -10,10 +10,24 @@ from rich.prompt import Prompt
 
 from cli.config import config, console
 from cli.logo import nexus_logo
-from cli.services import add_agent, list_agents, remove_agent, show_dashboard, upload_file
-from cli.ui import (pretty_print_if_json, render_agent_header, render_debug,
-                    render_help, render_progress, render_separator,
-                    render_token_usage, render_tool_call, render_tool_result)
+from cli.services import (
+    add_agent,
+    list_agents,
+    remove_agent,
+    show_dashboard,
+    upload_file,
+)
+from cli.ui import (
+    pretty_print_if_json,
+    render_agent_header,
+    render_debug,
+    render_help,
+    render_progress,
+    render_separator,
+    render_token_usage,
+    render_tool_call,
+    render_tool_result,
+)
 
 
 async def receive_chat_stream(ws) -> None:

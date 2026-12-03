@@ -1,44 +1,47 @@
 # main.py
+import asyncio
 import logging
+import os
+from contextlib import asynccontextmanager
 from logging.handlers import RotatingFileHandler
+from pathlib import Path
+
 from fastapi import FastAPI, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
-from contextlib import asynccontextmanager
-import asyncio
-import os
-from pathlib import Path
-from core.runner_factory import create_runner
-from core.config import APP_NAME, DEFAULT_USER
-from routers.agent_registry import router as agent_router
-from routers.upload_router import router as upload_router
-from routers.file_router import router as file_router
-from routers.run_agent_router import router as run_agent_router
-from routers.dashboard_router import router as admin_router
-from routers.evaluation.overview import router as evaluation_overview_router
-from routers.evaluation.agent_evaluation import router as agent_evaluation_router
-from routers.evaluation.timeseries_matrix import router as timeseries_matrix_router
-from routers.history_router import router as history_router
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
-from api.swagger_ui import router as _swagger_router
-from api.orch_panel import orch_panel_app as _orch_panel_app
-
-from websocket.websocket_handler import WebSocketHandler
-
-from services.workflow_service import WorkflowService
-from services.agent_execution_service import AgentExecutionService
-from services.artifact_service import ArtifactService
-from services.file_service import FileService
-from services.agent_loader import load_active_agents
-from services.agent_sync_service import agent_sync_loop
-
-from session.session_manager import SessionManager
-from database.session import AsyncSessionLocal
 from agent_registry.health_monitor import health_check_loop
 from agents.agent import root_agent
-from sqlalchemy import text
-from state.state_manager import StateManager
+from api.orch_panel import orch_panel_app as _orch_panel_app
+from api.swagger_ui import router as _swagger_router
+from core.config import APP_NAME
+from core.runner_factory import create_runner
+from database.session import AsyncSessionLocal
 from memory_management.adk_base_memory.service import DatabaseMemoryService
-from observability import configure_observability, instrument_fastapi_app, shutdown_observability
+from observability import (
+    configure_observability,
+    instrument_fastapi_app,
+    shutdown_observability,
+)
+from routers.agent_registry import router as agent_router
+from routers.dashboard_router import router as admin_router
+from routers.evaluation.agent_evaluation import router as agent_evaluation_router
+from routers.evaluation.overview import router as evaluation_overview_router
+from routers.evaluation.timeseries_matrix import router as timeseries_matrix_router
+from routers.file_router import router as file_router
+from routers.history_router import router as history_router
+from routers.run_agent_router import router as run_agent_router
+from routers.upload_router import router as upload_router
+from services.agent_execution_service import AgentExecutionService
+from services.agent_loader import load_active_agents
+from services.agent_sync_service import agent_sync_loop
+from services.artifact_service import ArtifactService
+from services.file_service import FileService
+from services.workflow_service import WorkflowService
+from session.session_manager import SessionManager
+from state.state_manager import StateManager
+from websocket.websocket_handler import WebSocketHandler
 
 LOG_FILE = "root_agent.log"
 
@@ -146,7 +149,7 @@ async def readiness_check():
         async with AsyncSessionLocal() as db:
             await db.execute(text("SELECT 1"))
         return {"status": "ready"}
-    except Exception as exc:
+    except (SQLAlchemyError, OSError, RuntimeError) as exc:
         from fastapi.responses import JSONResponse
 
         return JSONResponse(

@@ -12,15 +12,15 @@ def ensure_tool_ids(llm_request) -> None:
     """Ensure every function_call/function_response carries a non-empty ID for LiteLLM."""
     for content in getattr(llm_request, "contents", None) or []:
         for part in getattr(content, "parts", None) or []:
-            if getattr(part, "function_call", None):
-                if not part.function_call.id:
-                    part.function_call.id = f"call_{uuid.uuid4().hex}"
-                    logger.warning("[PATCHED function_call.id]")
+            fc = getattr(part, "function_call", None)
+            if fc and not fc.id:
+                fc.id = f"call_{uuid.uuid4().hex}"
+                logger.warning("[PATCHED function_call.id]")
 
-            if getattr(part, "function_response", None):
-                if not part.function_response.id:
-                    part.function_response.id = f"call_{uuid.uuid4().hex}"
-                    logger.warning("[PATCHED function_response.id]")
+            fr = getattr(part, "function_response", None)
+            if fr and not fr.id:
+                fr.id = f"call_{uuid.uuid4().hex}"
+                logger.warning("[PATCHED function_response.id]")
 
 
 def _hide_transfer_to_agent_when_delegate_tool_present(llm_request) -> None:
@@ -43,11 +43,10 @@ def _hide_transfer_to_agent_when_delegate_tool_present(llm_request) -> None:
 
 async def hitl_after_model_callback(callback_context, llm_response):
     """No-op: dynamic HITL is handled natively via ADK ToolConfirmation & get_user_choice."""
-    return None
+    return
 
 
 async def hitl_before_model_callback(callback_context, llm_request):
     """Sanitize tool call IDs and enforce tool-based delegation."""
     ensure_tool_ids(llm_request)
     _hide_transfer_to_agent_when_delegate_tool_present(llm_request)
-    return None

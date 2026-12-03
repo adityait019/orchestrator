@@ -1,16 +1,16 @@
 #session/session_manager.py
-from google.adk.sessions.database_session_service import DatabaseSessionService
-from google.adk.events.event import Event
-from google.adk.events.event_actions import EventActions
-from google.genai.types import Part, FileData, Content
-from google.adk.sessions.base_session_service import GetSessionConfig
-from collections import OrderedDict
-from typing import Dict, Optional
 import asyncio
+import mimetypes
 import os
 import uuid
-import mimetypes
-from google.genai.types import Part
+from collections import OrderedDict
+
+from google.adk.events.event import Event
+from google.adk.events.event_actions import EventActions
+from google.adk.sessions.base_session_service import GetSessionConfig
+from google.adk.sessions.database_session_service import DatabaseSessionService
+from google.genai.types import Content, FileData, Part
+
 
 class SessionManager:
     """
@@ -24,7 +24,7 @@ class SessionManager:
         self.app_name = app_name
 
         # Keyed by: f"{user_id}::{session_id}"
-        self.active_sessions: OrderedDict[str, Dict] = OrderedDict()
+        self.active_sessions: OrderedDict[str, dict] = OrderedDict()
         self._max_active_sessions = int(os.getenv("MAX_ACTIVE_SESSIONS", "5000"))
         self._session_locks: OrderedDict[str, asyncio.Lock] = OrderedDict()
         self._session_locks_guard = asyncio.Lock()
@@ -70,7 +70,7 @@ class SessionManager:
         self,
         user_id: str,
         session_id: str,
-        state: Optional[dict] = None,
+        state: dict | None = None,
     ):
         return await self.session_service.create_session(
             app_name=self.app_name,
@@ -184,7 +184,7 @@ class SessionManager:
         self.active_sessions.setdefault(key, {})
         self.active_sessions[key]["tool_context"] = tool_context
 
-    async def consume_tool_context(self, user_id: str, session_id: str) -> Optional[dict]:
+    async def consume_tool_context(self, user_id: str, session_id: str) -> dict | None:
         key = self._key(user_id, session_id)
         mirror = self.active_sessions.get(key)
         if mirror and mirror.get("tool_context"):

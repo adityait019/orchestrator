@@ -17,16 +17,17 @@ Run:
 from __future__ import annotations
 
 import asyncio
+import os
 
+from adk_database_memory import DatabaseMemoryService
+from dotenv import load_dotenv
 from google.adk.agents import Agent
 from google.adk.events.event import Event
 from google.adk.runners import InMemoryRunner
 from google.adk.sessions.session import Session
 from google.adk.tools.load_memory_tool import load_memory_tool
 from google.genai import types
-import os
-from dotenv import load_dotenv
-from adk_database_memory import DatabaseMemoryService
+
 from core.config import APP_NAME
 
 load_dotenv(override=True)

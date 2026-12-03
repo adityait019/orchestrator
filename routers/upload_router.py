@@ -21,13 +21,15 @@ right conversation context.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import shutil
-from datetime import datetime, timezone
-from pathlib import Path
-from typing import List
 import uuid
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Annotated
+
 from fastapi import (
     APIRouter,
     Depends,
@@ -40,9 +42,9 @@ from fastapi import (
 from fastapi.responses import JSONResponse
 
 from auth.deps import get_current_user
-from services.file_service import FileService
-from services.artifact_service import ArtifactService
 from database.session import AsyncSessionLocal
+from services.artifact_service import ArtifactService
+from services.file_service import FileService
 from session.session_manager import SessionManager
 
 logger = logging.getLogger(__name__)
@@ -84,15 +86,20 @@ async def _ensure_session_idempotent(
             raise
 
 
+def _write_upload_file(src, dest: Path) -> None:
+    with dest.open("wb") as buf:
+        shutil.copyfileobj(src, buf)
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # POST /upload/ — multi-file upload with full isolation
 # ─────────────────────────────────────────────────────────────────────────────
 @router.post("/")
 async def upload_files(
     request: Request,
-    files: List[UploadFile] = File(...),
-    session_id: str = Form(...),
-    current_user: dict = Depends(get_current_user),
+    files: Annotated[list[UploadFile], File(...)],
+    session_id: Annotated[str, Form(...)],
+    current_user: Annotated[dict, Depends(get_current_user)],
 ):
     """
     Upload one or more files, segregated by tenant / user / session / file_id.
@@ -142,8 +149,7 @@ async def upload_files(
             safe_name = os.path.basename(uploaded_file.filename or "unknown_file")
             file_path = target_dir / safe_name
 
-            with open(file_path, "wb") as buf:
-                shutil.copyfileobj(uploaded_file.file, buf)
+            await asyncio.to_thread(_write_upload_file, uploaded_file.file, file_path)
 
             uploaded_files.append(
                 {
@@ -192,7 +198,7 @@ async def upload_files(
             "file_id": file_id,
             "files": uploaded_files,
             "file_urls": [f["file_url"] for f in uploaded_files],
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
             "file_count": len(uploaded_files),
         }
 

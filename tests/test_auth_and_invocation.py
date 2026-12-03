@@ -29,11 +29,14 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
         verify.assert_not_awaited()
 
     async def test_token_identity_requires_user_and_tenant(self):
-        with patch.dict(os.environ, {"AUTH_MODE": "external"}, clear=False), patch(
-            "auth.deps.verify_token_via_auth_me", new=AsyncMock(return_value={"user_id": "u"})
+        with (
+            patch.dict(os.environ, {"AUTH_MODE": "external"}, clear=False),
+            patch(
+                "auth.deps.verify_token_via_auth_me", new=AsyncMock(return_value={"user_id": "u"})
+            ),
+            self.assertRaises(HTTPException) as ctx,
         ):
-            with self.assertRaises(HTTPException) as ctx:
-                await get_current_user_from_token("token")
+            await get_current_user_from_token("token")
         self.assertEqual(ctx.exception.status_code, 401)
 
     async def test_token_identity_comes_from_verifier(self):

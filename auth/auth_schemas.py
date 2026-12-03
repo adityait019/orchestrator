@@ -1,5 +1,6 @@
 from pydantic import BaseModel, Field
 
+
 class LoginRequest(BaseModel):
     user_id: str = Field(default="user123", examples=["user123"])
     password: str = Field(default="password", examples=["password"])

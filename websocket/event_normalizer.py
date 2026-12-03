@@ -1,8 +1,9 @@
 # websocket/event_normalizer.py
 from __future__ import annotations
-from dataclasses import dataclass, field
-from typing import Any, List, Dict, Optional
+
 import logging
+from dataclasses import dataclass, field
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -16,36 +17,36 @@ logger = logging.getLogger(__name__)
 @dataclass
 class UnifiedEvent:
     # ✅ content
-    text: Optional[str] = None
-    files: List[str] = field(default_factory=list)
-    data: Dict[str, Any] = field(default_factory=dict)
+    text: str | None = None
+    files: list[str] = field(default_factory=list)
+    data: dict[str, Any] = field(default_factory=dict)
 
     # ✅ metadata (primary merged metadata)
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
 
     # ✅ tool abstraction
-    tool_call: Optional[dict] = None
-    tool_response: Optional[str] = None
+    tool_call: dict | None = None
+    tool_response: str | None = None
 
     # ✅ A2A structured tracing (NEW ✅)
-    a2a_state: Optional[str] = None
-    a2a_task_id: Optional[str] = None
-    a2a_context_id: Optional[str] = None
+    a2a_state: str | None = None
+    a2a_task_id: str | None = None
+    a2a_context_id: str | None = None
 
     # ✅ token usage (normalized)
-    token_usage: Optional[Dict[str, int]] = None
+    token_usage: dict[str, int] | None = None
 
     # ✅ raw debug
     raw_event: Any = None
-    raw_meta: Dict[str, Any] = field(default_factory=dict)
-    raw_a2a_response: Optional[Dict] = None
+    raw_meta: dict[str, Any] = field(default_factory=dict)
+    raw_a2a_response: dict | None = None
 
 
 # =========================================================
 # ✅ BASIC EXTRACTORS
 # =========================================================
 
-def extract_text_from_part(part: Any) -> Optional[str]:
+def extract_text_from_part(part: Any) -> str | None:
     text = getattr(part, "text", None)
     if isinstance(text, str):
         cleaned = text.strip()
@@ -63,8 +64,8 @@ def extract_text_from_part(part: Any) -> Optional[str]:
     return None
 
 
-def extract_files_from_part(part: Any) -> List[str]:
-    files: List[str] = []
+def extract_files_from_part(part: Any) -> list[str]:
+    files: list[str] = []
 
     fd = getattr(part, "file_data", None)
     if fd:
@@ -87,7 +88,7 @@ def extract_files_from_part(part: Any) -> List[str]:
     return files
 
 
-def extract_token_usage(event: Any) -> Optional[Dict[str, int]]:
+def extract_token_usage(event: Any) -> dict[str, int] | None:
     """Normalize provider/ADK usage metadata into the orchestration format."""
     usage = getattr(event, "usage_metadata", None)
     if usage is None:
@@ -129,7 +130,7 @@ def extract_token_usage(event: Any) -> Optional[Dict[str, int]]:
     }
 
 
-def extract_text_from_a2a_message(message: Any) -> Optional[str]:
+def extract_text_from_a2a_message(message: Any) -> str | None:
     """
     Extract text from an A2A message dictionary:
     {
@@ -222,9 +223,10 @@ def normalize_event(event: Any) -> UnifiedEvent:
                 # ✅ extract token usage safely
                 token_usage = resp_meta.get("token_usage")
 
-                if not token_usage:
-                    if any(k in resp_meta for k in ["input_tokens", "output_tokens", "total_tokens"]):
-                        token_usage = {
+                if not token_usage and any(
+                    k in resp_meta for k in ["input_tokens", "output_tokens", "total_tokens"]
+                ):
+                    token_usage = {
                             "input_tokens": int(resp_meta.get("input_tokens") or 0),
                             "output_tokens": int(resp_meta.get("output_tokens") or 0),
                             "total_tokens": int(resp_meta.get("total_tokens") or 0),

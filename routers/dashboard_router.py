@@ -1,39 +1,35 @@
 import json
-import os
 import logging
-from typing import Any, Optional
-import asyncio
-from datetime import datetime, timezone
-from typing import Optional
-from dateutil.parser import parse as parse_datetime
-import httpx
-from fastapi import APIRouter, Depends, HTTPException, Header, Query,Request
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, case, desc, asc, or_
-from sqlalchemy.exc import IntegrityError
+from datetime import UTC, datetime
 from math import ceil
-from database.session import AsyncSessionLocal
+from typing import Any
+
+import httpx
+from dateutil.parser import parse as parse_datetime
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from sqlalchemy import asc, case, desc, func, or_, select
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from agents.agent import root_agent
+from auth.deps import verify_admin_token
 from database.models import (
-    AgentRegistry,
-    OrchestrationSession,
-    AgentInvocation,
+    ADKEvent,
+    ADKSession,
     AgentDependency,
     AgentEvent,
+    AgentInvocation,
+    AgentRegistry,
     Artifact,
-    ADKSession,
-    ADKEvent,
+    OrchestrationSession,
 )
-
+from database.session import AsyncSessionLocal
 from schemas.admin import (
     AgentCreateRequest,
     AgentUpdateRequest,
 )
-
-from agents.agent import root_agent
 from services.agent_loader import build_single_agent
 from services.agent_runtime import agent_runtime_lock
-from auth.deps import verify_admin_token
-
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/admin", tags=["Admin"])
@@ -48,6 +44,10 @@ META_TOOL_TOKEN_PREFIX = "[META:TOOL_TOKENS]"
 async def get_db():
     async with AsyncSessionLocal() as session:
         yield session
+
+
+DB_DEP = Depends(get_db)
+ADMIN_DEP = Depends(verify_admin_token)
 
 
 # -------------------------------------------------------------------
@@ -121,7 +121,7 @@ def redact_sensitive_data(value: Any):
         try:
             parsed = json.loads(value)
             return redact_sensitive_data(parsed)
-        except Exception:
+        except (json.JSONDecodeError, TypeError, ValueError):
             return value
 
     return value
@@ -134,8 +134,8 @@ def redact_sensitive_data(value: Any):
 
 @router.get("/dashboard/summary")
 async def get_dashboard_summary(
-    db: AsyncSession = Depends(get_db),
-    _: None = Depends(verify_admin_token),
+    db: AsyncSession = DB_DEP,
+    _: None = ADMIN_DEP,
 ):
     agent_stats_query = select(
         func.count(AgentRegistry.id).label("total"),
@@ -232,13 +232,13 @@ async def get_dashboard_summary(
 
 @router.get("/agents")
 async def list_agents(
-    search: Optional[str] = Query(None),
-    is_active: Optional[bool] = Query(None),
-    is_healthy: Optional[bool] = Query(None),
+    search: str | None = Query(None),
+    is_active: bool | None = Query(None),
+    is_healthy: bool | None = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
-    db: AsyncSession = Depends(get_db),
-    _: None = Depends(verify_admin_token),
+    db: AsyncSession = DB_DEP,
+    _: None = ADMIN_DEP,
 ):
     page, page_size, offset = get_pagination(page, page_size)
 
@@ -290,8 +290,8 @@ async def list_agents(
 @router.get("/agents/{agent_name}")
 async def get_agent_detail(
     agent_name: str,
-    db: AsyncSession = Depends(get_db),
-    _: None = Depends(verify_admin_token),
+    db: AsyncSession = DB_DEP,
+    _: None = ADMIN_DEP,
 ):
     result = await db.execute(
         select(AgentRegistry).where(AgentRegistry.name == agent_name)
@@ -377,8 +377,8 @@ async def get_agent_detail(
 async def create_agent(
     payload: AgentCreateRequest,
     request: Request,
-    db: AsyncSession = Depends(get_db),
-    _: None = Depends(verify_admin_token),
+    db: AsyncSession = DB_DEP,
+    _: None = ADMIN_DEP,
 ):
     agent_card = payload.agent_card
 
@@ -411,7 +411,7 @@ async def create_agent(
     if existing_agent:
         raise HTTPException(status_code=409, detail="Agent already exists")
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     agent = AgentRegistry(
         name=payload.name,
@@ -442,7 +442,7 @@ async def create_agent(
             async with agent_runtime_lock:
                 root_agent.sub_agents.append(agent_instance)
             logger.info(f"✅ Agent {agent.name} added dynamically")
-    except Exception as e:
+    except (httpx.HTTPError, SQLAlchemyError, OSError, ValueError, RuntimeError, LookupError, TimeoutError) as e:
         logger.warning(f"⚠️ Failed to dynamically attach agent: {e}")
 
     return {
@@ -470,8 +470,8 @@ async def create_agent(
 async def update_agent(
     agent_name: str,
     payload: AgentUpdateRequest,
-    db: AsyncSession = Depends(get_db),
-    _: None = Depends(verify_admin_token),
+    db: AsyncSession = DB_DEP,
+    _: None = ADMIN_DEP,
 ):
     result = await db.execute(
         select(AgentRegistry).where(AgentRegistry.name == agent_name)
@@ -513,8 +513,8 @@ async def update_agent(
 @router.delete("/agents/{agent_name}")
 async def delete_agent(
     agent_name: str,
-    db: AsyncSession = Depends(get_db),
-    _: None = Depends(verify_admin_token),
+    db: AsyncSession = DB_DEP,
+    _: None = ADMIN_DEP,
 ):
     result = await db.execute(
         select(AgentRegistry).where(AgentRegistry.name == agent_name)
@@ -547,15 +547,15 @@ async def delete_agent(
 
 @router.get("/orchestration-sessions")
 async def list_orchestration_sessions(
-    status: Optional[str] = Query(None),
-    user_id: Optional[str] = Query(None),
-    session_id: Optional[str] = Query(None),
-    created_after: Optional[str] = Query(None),
-    created_before: Optional[str] = Query(None),
+    status: str | None = Query(None),
+    user_id: str | None = Query(None),
+    session_id: str | None = Query(None),
+    created_after: str | None = Query(None),
+    created_before: str | None = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
-    db: AsyncSession = Depends(get_db),
-    _: None = Depends(verify_admin_token),
+    db: AsyncSession = DB_DEP,
+    _: None = ADMIN_DEP,
 ):
     page, page_size, offset = get_pagination(page, page_size)
 
@@ -572,14 +572,14 @@ async def list_orchestration_sessions(
         try:
             dt_after = parse_datetime(created_after)
             filters.append(OrchestrationSession.created_at >= dt_after)
-        except Exception:
+        except (ValueError, OverflowError, TypeError):
             raise HTTPException(status_code=400, detail="Invalid format for created_after")
 
     if created_before:
         try:
             dt_before = parse_datetime(created_before)
             filters.append(OrchestrationSession.created_at <= dt_before)
-        except Exception:
+        except (ValueError, OverflowError, TypeError):
             raise HTTPException(status_code=400, detail="Invalid format for created_before")
 
     count_query = select(func.count(OrchestrationSession.id))
@@ -665,8 +665,8 @@ async def list_orchestration_sessions(
 @router.get("/orchestration-sessions/{session_db_id}")
 async def get_orchestration_session_detail(
     session_db_id: int,
-    db: AsyncSession = Depends(get_db),
-    _: None = Depends(verify_admin_token),
+    db: AsyncSession = DB_DEP,
+    _: None = ADMIN_DEP,
 ):
     session_result = await db.execute(
         select(OrchestrationSession).where(OrchestrationSession.id == session_db_id)
@@ -797,13 +797,13 @@ async def get_orchestration_session_detail(
 
 @router.get("/invocations")
 async def list_invocations(
-    agent_name: Optional[str] = Query(None),
-    status: Optional[str] = Query(None),
-    orchestration_session_id: Optional[str] = Query(None),
+    agent_name: str | None = Query(None),
+    status: str | None = Query(None),
+    orchestration_session_id: str | None = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
-    db: AsyncSession = Depends(get_db),
-    _: None = Depends(verify_admin_token),
+    db: AsyncSession = DB_DEP,
+    _: None = ADMIN_DEP,
 ):
     page, page_size, offset = get_pagination(page, page_size)
 
@@ -862,8 +862,8 @@ async def list_invocations(
 @router.get("/invocations/{invocation_id}")
 async def get_invocation_detail(
     invocation_id: int,
-    db: AsyncSession = Depends(get_db),
-    _: None = Depends(verify_admin_token),
+    db: AsyncSession = DB_DEP,
+    _: None = ADMIN_DEP,
 ):
     invocation_result = await db.execute(
         select(AgentInvocation).where(AgentInvocation.id == invocation_id)
@@ -964,13 +964,13 @@ async def get_invocation_detail(
 
 @router.get("/agent-events")
 async def list_agent_events(
-    invocation_id: Optional[int] = Query(None),
-    event_type: Optional[str] = Query(None),
-    agent_name: Optional[str] = Query(None),
+    invocation_id: int | None = Query(None),
+    event_type: str | None = Query(None),
+    agent_name: str | None = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=100),
-    db: AsyncSession = Depends(get_db),
-    _: None = Depends(verify_admin_token),
+    db: AsyncSession = DB_DEP,
+    _: None = ADMIN_DEP,
 ):
     page, page_size, offset = get_pagination(page, page_size)
 
@@ -1034,15 +1034,15 @@ async def list_agent_events(
 
 @router.get("/artifacts")
 async def list_artifacts(
-    tenant_id: Optional[str] = Query(None),
-    user_id: Optional[str] = Query(None),
-    session_id: Optional[str] = Query(None),
-    invocation_id: Optional[int] = Query(None),
-    mime_type: Optional[str] = Query(None),
+    tenant_id: str | None = Query(None),
+    user_id: str | None = Query(None),
+    session_id: str | None = Query(None),
+    invocation_id: int | None = Query(None),
+    mime_type: str | None = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
-    db: AsyncSession = Depends(get_db),
-    _: None = Depends(verify_admin_token),
+    db: AsyncSession = DB_DEP,
+    _: None = ADMIN_DEP,
 ):
     page, page_size, offset = get_pagination(page, page_size)
 
@@ -1126,13 +1126,13 @@ async def list_artifacts(
 
 @router.get("/adk-sessions")
 async def list_adk_sessions(
-    app_name: Optional[str] = Query(None),
-    user_id: Optional[str] = Query(None),
-    session_id: Optional[str] = Query(None),
+    app_name: str | None = Query(None),
+    user_id: str | None = Query(None),
+    session_id: str | None = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
-    db: AsyncSession = Depends(get_db),
-    _: None = Depends(verify_admin_token),
+    db: AsyncSession = DB_DEP,
+    _: None = ADMIN_DEP,
 ):
     page, page_size, offset = get_pagination(page, page_size)
 
@@ -1184,8 +1184,8 @@ async def get_adk_session_detail(
     user_id: str,
     session_id: str,
     recent_events_limit: int = Query(50, ge=1, le=200),
-    db: AsyncSession = Depends(get_db),
-    _: None = Depends(verify_admin_token),
+    db: AsyncSession = DB_DEP,
+    _: None = ADMIN_DEP,
 ):
     session_result = await db.execute(
         select(ADKSession).where(

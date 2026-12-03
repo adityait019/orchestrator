@@ -1,4 +1,5 @@
 import logging
+
 from fastapi import WebSocketDisconnect
 
 logger = logging.getLogger(__name__)

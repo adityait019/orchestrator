@@ -6,7 +6,6 @@ import logging
 from urllib.parse import urlparse
 
 import httpx
-
 from a2a.client.card_resolver import A2ACardResolver
 from a2a.client.client import Client, ClientConfig
 from a2a.client.client_factory import ClientFactory

@@ -10,8 +10,10 @@ services/chat_history_service.py — Chat history persistence (session-based).
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, Optional
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy.exc import SQLAlchemyError
 
 from database.engine import IS_LOCAL
 from database.json_store import jdb
@@ -20,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 
 def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 class ChatHistoryService:
@@ -34,14 +36,15 @@ class ChatHistoryService:
         *,
         session_manager,   # ✅ injected from request.app.state
         user_id: str,
-        tenant_id: Optional[str],
+        tenant_id: str | None,
         session_id: str,
-        message: Dict,
+        message: dict,
     ) -> bool:
 
         from sqlalchemy import select
-        from database.session import AsyncSessionLocal
+
         from database.models import ChatMessage, OrchestrationSession
+        from database.session import AsyncSessionLocal
 
         role = self._fe_type_to_role(message.get("type"))
         content = message.get("content", "")
@@ -50,55 +53,54 @@ class ChatHistoryService:
             # ✅ 1. Ensure ADK session (same pattern as upload router)
             # await session_manager.ensure_session(user_id, session_id)
 
-            async with AsyncSessionLocal() as db:
-                async with db.begin():
+            async with AsyncSessionLocal() as db, db.begin():
 
-                    # ✅ 2. Dedup guard (prevents spam + retries)
-                    res = await db.execute(
-                        select(ChatMessage.id).where(
-                            ChatMessage.session_id == session_id,
-                            ChatMessage.user_id == user_id,
-                            ChatMessage.tenant_id == tenant_id,
-                            ChatMessage.role == role,
-                            ChatMessage.content == content,
-                        ).limit(1)
-                    )
-                    if res.scalar_one_or_none():
-                        return True
-
-                    # ✅ 3. Insert message (append-only)
-                    db.add(
-                        ChatMessage(
-                            session_id=session_id,
-                            user_id=user_id,
-                            tenant_id=tenant_id,
-                            role=role,
-                            content=content,
-                            content_type=message.get("type", "text"),
-                            agent_name=message.get("agent_name"),
-                            input_tokens=message.get("input_tokens"),
-                            output_tokens=message.get("output_tokens"),
-                            artifact_ids=message.get("artifact_ids", []),
-                        )
-                    )
-
-                    # ✅ 4. Update session metadata (non-authoritative)
-                    res2 = await db.execute(
-                        select(OrchestrationSession).where(
-                            OrchestrationSession.session_id == session_id,
-                            OrchestrationSession.user_id == user_id,
-                            OrchestrationSession.tenant_id == tenant_id,
-                        )
-                    )
-                    sess = res2.scalar_one_or_none()
-
-                    if sess:
-                        sess.message_count += 1
-                        sess.last_message_at = datetime.now(timezone.utc)
-
+                # ✅ 2. Dedup guard (prevents spam + retries)
+                res = await db.execute(
+                    select(ChatMessage.id).where(
+                        ChatMessage.session_id == session_id,
+                        ChatMessage.user_id == user_id,
+                        ChatMessage.tenant_id == tenant_id,
+                        ChatMessage.role == role,
+                        ChatMessage.content == content,
+                    ).limit(1)
+                )
+                if res.scalar_one_or_none():
                     return True
 
-        except Exception as e:
+                # ✅ 3. Insert message (append-only)
+                db.add(
+                    ChatMessage(
+                        session_id=session_id,
+                        user_id=user_id,
+                        tenant_id=tenant_id,
+                        role=role,
+                        content=content,
+                        content_type=message.get("type", "text"),
+                        agent_name=message.get("agent_name"),
+                        input_tokens=message.get("input_tokens"),
+                        output_tokens=message.get("output_tokens"),
+                        artifact_ids=message.get("artifact_ids", []),
+                    )
+                )
+
+                # ✅ 4. Update session metadata (non-authoritative)
+                res2 = await db.execute(
+                    select(OrchestrationSession).where(
+                        OrchestrationSession.session_id == session_id,
+                        OrchestrationSession.user_id == user_id,
+                        OrchestrationSession.tenant_id == tenant_id,
+                    )
+                )
+                sess = res2.scalar_one_or_none()
+
+                if sess:
+                    sess.message_count += 1
+                    sess.last_message_at = datetime.now(UTC)
+
+                return True
+
+        except (SQLAlchemyError, OSError, ValueError, TypeError) as e:
             logger.error("append_message failed: %s", e)
             return False
 
@@ -110,8 +112,8 @@ class ChatHistoryService:
         self,
         *,
         user_id: str,
-        tenant_id: Optional[str],
-    ) -> List[Dict[str, Any]]:
+        tenant_id: str | None,
+    ) -> list[dict[str, Any]]:
 
         if IS_LOCAL:
             sessions, _ = jdb.sessions.paginate(
@@ -138,8 +140,9 @@ class ChatHistoryService:
 
         try:
             from sqlalchemy import select
-            from database.session import AsyncSessionLocal
+
             from database.models import OrchestrationSession
+            from database.session import AsyncSessionLocal
 
             async with AsyncSessionLocal() as db:
                 res = await db.execute(
@@ -171,7 +174,7 @@ class ChatHistoryService:
                 for r in rows
             ]
 
-        except Exception as e:
+        except (SQLAlchemyError, OSError, ValueError, TypeError) as e:
             logger.error("list_sessions failed: %s", e)
             return []
 
@@ -183,9 +186,9 @@ class ChatHistoryService:
         self,
         *,
         user_id: str,
-        tenant_id: Optional[str],
+        tenant_id: str | None,
         session_id: str,
-    ) -> Optional[Dict[str, Any]]:
+    ) -> dict[str, Any] | None:
 
         if IS_LOCAL:
             sess = jdb.sessions.find_one(
@@ -217,8 +220,9 @@ class ChatHistoryService:
 
         try:
             from sqlalchemy import select
+
+            from database.models import ChatMessage, OrchestrationSession
             from database.session import AsyncSessionLocal
-            from database.models import OrchestrationSession, ChatMessage
 
             async with AsyncSessionLocal() as db:
                 res = await db.execute(
@@ -251,7 +255,7 @@ class ChatHistoryService:
                 "messages": [self._orm_msg_to_fe(m) for m in msgs],
             }
 
-        except Exception as e:
+        except (SQLAlchemyError, OSError, ValueError, TypeError) as e:
             logger.error("load_session failed: %s", e)
             return None
 
@@ -263,34 +267,34 @@ class ChatHistoryService:
         self,
         *,
         user_id: str,
-        tenant_id: Optional[str],
+        tenant_id: str | None,
         session_id: str,
         title: str,
     ) -> bool:
 
         try:
             from sqlalchemy import update
-            from database.session import AsyncSessionLocal
-            from database.models import OrchestrationSession
 
-            async with AsyncSessionLocal() as db:
-                async with db.begin():
-                    res = await db.execute(
-                        update(OrchestrationSession)
-                        .where(
-                            OrchestrationSession.session_id == session_id,
-                            OrchestrationSession.user_id == user_id,
-                            OrchestrationSession.tenant_id == tenant_id,
-                        )
-                        .values(
-                            title=(title or "")[:200] or "Untitled",
-                            last_message_at=datetime.now(timezone.utc),
-                        )
+            from database.models import OrchestrationSession
+            from database.session import AsyncSessionLocal
+
+            async with AsyncSessionLocal() as db, db.begin():
+                res = await db.execute(
+                    update(OrchestrationSession)
+                    .where(
+                        OrchestrationSession.session_id == session_id,
+                        OrchestrationSession.user_id == user_id,
+                        OrchestrationSession.tenant_id == tenant_id,
                     )
+                    .values(
+                        title=(title or "")[:200] or "Untitled",
+                        last_message_at=datetime.now(UTC),
+                    )
+                )
 
             return getattr(res, "rowcount", 0) > 0
 
-        except Exception as e:
+        except (SQLAlchemyError, OSError, ValueError, TypeError) as e:
             logger.error("rename_session failed: %s", e)
             return False
 
@@ -302,46 +306,46 @@ class ChatHistoryService:
         self,
         *,
         user_id: str,
-        tenant_id: Optional[str],
+        tenant_id: str | None,
         session_id: str,
     ) -> bool:
 
         try:
             from sqlalchemy import delete, update
+
+            from database.models import ChatMessage, OrchestrationSession
             from database.session import AsyncSessionLocal
-            from database.models import OrchestrationSession, ChatMessage
 
-            async with AsyncSessionLocal() as db:
-                async with db.begin():
+            async with AsyncSessionLocal() as db, db.begin():
 
-                    # delete messages
-                    await db.execute(
-                        delete(ChatMessage).where(
-                            ChatMessage.session_id == session_id,
-                            ChatMessage.user_id == user_id,
-                            ChatMessage.tenant_id == tenant_id,
-                        )
+                # delete messages
+                await db.execute(
+                    delete(ChatMessage).where(
+                        ChatMessage.session_id == session_id,
+                        ChatMessage.user_id == user_id,
+                        ChatMessage.tenant_id == tenant_id,
                     )
+                )
 
-                    # soft delete session
-                    res = await db.execute(
-                        update(OrchestrationSession)
-                        .where(
-                            OrchestrationSession.session_id == session_id,
-                            OrchestrationSession.user_id == user_id,
-                            OrchestrationSession.tenant_id == tenant_id,
-                        )
-                        .values(
-                            status="deleted",
-                            title="[Deleted]",
-                            message_count=0,
-                            last_message_at=None,
-                        )
+                # soft delete session
+                res = await db.execute(
+                    update(OrchestrationSession)
+                    .where(
+                        OrchestrationSession.session_id == session_id,
+                        OrchestrationSession.user_id == user_id,
+                        OrchestrationSession.tenant_id == tenant_id,
                     )
+                    .values(
+                        status="deleted",
+                        title="[Deleted]",
+                        message_count=0,
+                        last_message_at=None,
+                    )
+                )
 
             return getattr(res, "rowcount", 0) > 0
 
-        except Exception as e:
+        except (SQLAlchemyError, OSError, ValueError, TypeError) as e:
             logger.error("delete_session failed: %s", e)
             return False
 
@@ -350,7 +354,7 @@ class ChatHistoryService:
     # ─────────────────────────────────────────────────────────────
 
     @staticmethod
-    def _fe_type_to_role(t: Optional[str]) -> str:
+    def _fe_type_to_role(t: str | None) -> str:
         if t == "user":
             return "user"
         if t in ("ai", "bot", "assistant"):
@@ -358,14 +362,14 @@ class ChatHistoryService:
         return "system"
 
     @staticmethod
-    def _msg_to_fe(m: Dict) -> Dict:
+    def _msg_to_fe(m: dict) -> dict:
         return m.get("data") or {
             "type": m.get("type") or m.get("role") or "user",
             "content": m.get("content", ""),
         }
 
     @staticmethod
-    def _orm_msg_to_fe(m) -> Dict:
+    def _orm_msg_to_fe(m) -> dict:
         role = m.role or "user"
         return {
             "type": "user" if role == "user" else "ai",

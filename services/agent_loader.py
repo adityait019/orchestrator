@@ -1,19 +1,18 @@
 # services/agents_loader.py
 
-import logging
 import asyncio
-from typing import Any, Dict, Optional, List, cast
+import logging
+from typing import Any, cast
 from urllib.parse import urlparse
 
 import httpx
-from sqlalchemy import select
 from a2a.client.card_resolver import A2ACardResolver
-
-from database.session import AsyncSessionLocal
-from database.models import AgentRegistry
+from google.adk.agents import BaseAgent
+from sqlalchemy import select
 
 from agents.remote_agent_connections import RemoteServerManager
-from google.adk.agents import BaseAgent
+from database.models import AgentRegistry
+from database.session import AsyncSessionLocal
 from infrastructure.a2a_factory import a2a_client_factory
 from utils.agent_card_extractor import extract_description_capabilities_skills
 
@@ -28,7 +27,7 @@ AGENT_CARD_TIMEOUT = 30.0
 async def _resolve_agent_card_json(
     agent_card_url: str,
     httpx_client: httpx.AsyncClient,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     parsed = urlparse(agent_card_url)
     if not parsed.scheme or not parsed.netloc:
         raise ValueError(f"Invalid agent card URL: {agent_card_url}")
@@ -64,7 +63,7 @@ def _get_shared_httpx() -> httpx.AsyncClient:
 # Row-level fetch — cheap, DB only, no HTTP. Used by both the bulk
 # startup loader and the sync loop's diffing step.
 # ---------------------------------------------------------------------
-async def fetch_active_agent_rows() -> List[AgentRegistry]:
+async def fetch_active_agent_rows() -> list[AgentRegistry]:
     async with AsyncSessionLocal() as db:
         result = await db.execute(
             select(AgentRegistry).where(
@@ -85,7 +84,7 @@ async def fetch_active_agent_rows() -> List[AgentRegistry]:
         return list(unique.values())
 
 
-def deduplicate_runtime_agents(agents: List[BaseAgent]) -> List[BaseAgent]:
+def deduplicate_runtime_agents(agents: list[BaseAgent]) -> list[BaseAgent]:
     """Keep one runtime agent per ADK routing name."""
     unique: dict[str, BaseAgent] = {}
     for agent in agents:
@@ -99,10 +98,10 @@ def deduplicate_runtime_agents(agents: List[BaseAgent]) -> List[BaseAgent]:
 # to (re)build.
 # ---------------------------------------------------------------------
 async def build_agents_for_rows(
-    rows: List[AgentRegistry],
+    rows: list[AgentRegistry],
     session_manager: Any,
-    shared_httpx: Optional[httpx.AsyncClient] = None,
-) -> List[BaseAgent]:
+    shared_httpx: httpx.AsyncClient | None = None,
+) -> list[BaseAgent]:
     if not rows:
         return []
 
@@ -112,7 +111,7 @@ async def build_agents_for_rows(
     completed = 0
     completed_lock = asyncio.Lock()
 
-    async def _build_agent(a: AgentRegistry) -> Optional[RemoteServerManager]:
+    async def _build_agent(a: AgentRegistry) -> RemoteServerManager | None:
         nonlocal completed
 
         async with sem:
@@ -123,7 +122,7 @@ async def build_agents_for_rows(
                     agent_card_url,
                     httpx_client=shared_httpx,
                 )
-            except Exception as ex:
+            except (OSError, ValueError, TimeoutError, KeyError, TypeError) as ex:
                 logger.warning(
                     "Failed to fetch agent card for %s (%s): %s",
                     a.name,
@@ -164,13 +163,13 @@ async def build_agents_for_rows(
         return_exceptions=False,
     )
 
-    return deduplicate_runtime_agents(cast(List[BaseAgent], [a for a in results if a is not None]))
+    return deduplicate_runtime_agents(cast(list[BaseAgent], [a for a in results if a is not None]))
 
 
 # ---------------------------------------------------------------------
 # FINAL optimized loader — startup path, builds everything.
 # ---------------------------------------------------------------------
-async def load_active_agents(session_manager: Any) -> List[BaseAgent]:
+async def load_active_agents(session_manager: Any) -> list[BaseAgent]:
     """
     Full bulk load — used once at startup. Fetches + builds every
     active/healthy agent. The sync loop should NOT call this on every
@@ -190,7 +189,7 @@ async def load_active_agents(session_manager: Any) -> List[BaseAgent]:
     return agents
 
 
-async def build_single_agent(agent_row, session_manager: Any) -> Optional[BaseAgent]:
+async def build_single_agent(agent_row, session_manager: Any) -> BaseAgent | None:
     import httpx
 
     agent_card_url = f"http://{agent_row.host}:{agent_row.port}/.well-known/agent-card.json"
@@ -201,7 +200,7 @@ async def build_single_agent(agent_row, session_manager: Any) -> Optional[BaseAg
                 agent_card_url,
                 httpx_client=client,
             )
-    except Exception as ex:
+    except (httpx.HTTPError, OSError, ValueError, TimeoutError, KeyError, TypeError) as ex:
         logger.warning(f"Failed to load agent {agent_row.name}: {ex}")
         return None
 

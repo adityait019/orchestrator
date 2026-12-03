@@ -19,7 +19,6 @@ import hashlib
 import hmac
 import os
 import time
-from typing import Optional
 
 from fastapi import APIRouter, Cookie, Form, Request
 from fastapi.openapi.docs import get_redoc_html
@@ -56,7 +55,7 @@ def _verify(token: str, pw: str, ttl: int) -> bool:
         if time.time() - ts > ttl:
             return False
         return hmac.compare_digest(sig, _sign(pw, ts))
-    except Exception:
+    except (ValueError, TypeError, AttributeError):
         return False
 
 
@@ -146,7 +145,7 @@ async def docs_logout():
 @router.get("/docs", response_class=HTMLResponse, include_in_schema=False)
 async def docs_ui(request: Request,
                   *,
-                  __orch_docs: Optional[str] = Cookie(default=None)):
+                  __orch_docs: str | None = Cookie(default=None)):
     cfg = _cfg()
     ip  = get_client_ip(request)
     check_access(ip, cfg["access"], "Swagger UI")
@@ -209,7 +208,7 @@ SwaggerUIBundle({{url:'/openapi.json',dom_id:'#swagger-ui',
 @router.get("/redoc", response_class=HTMLResponse, include_in_schema=False)
 async def redoc_ui(request: Request,
                    *,
-                   __orch_docs: Optional[str] = Cookie(default=None)):
+                   __orch_docs: str | None = Cookie(default=None)):
     cfg = _cfg()
     ip  = get_client_ip(request)
     check_access(ip, cfg["access"], "ReDoc")

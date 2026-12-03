@@ -1,14 +1,17 @@
 #agent.py
-from google.genai.types import GenerateContentConfig,ThinkingConfig
-from google.adk.agents.llm_agent import LlmAgent
-import os
-from google.adk.models.lite_llm import LiteLlm
 import logging
+import os
+
+from dotenv import load_dotenv
+from google.adk.agents.llm_agent import LlmAgent
+from google.adk.models.lite_llm import LiteLlm
 from google.adk.tools import get_user_choice
 from google.adk.tools.load_memory_tool import load_memory_tool
+from google.genai.types import GenerateContentConfig
+
 from agents.hitl_handler import hitl_after_model_callback, hitl_before_model_callback
 from tools.delegation_tool import delegate_to_remote_agent_tool
-from dotenv import load_dotenv
+
 load_dotenv(override=True)
 
 logger = logging.getLogger(__name__)
