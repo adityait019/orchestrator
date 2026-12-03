@@ -191,15 +191,32 @@ class WSEmitter:
                 "ts":ts
             })
 
-    async def waiting_for_input(self, question, *, node_id=None, agent=None, task_id=None):
-        """Notify clients that an A2A plan is paused for user input."""
-        await self._safe_send({
+    async def waiting_for_input(
+        self,
+        question,
+        *,
+        node_id=None,
+        agent=None,
+        task_id=None,
+        options=None,
+        hitl_mode=None,
+        call_id=None,
+    ):
+        """Notify clients that execution is paused for user input or confirmation."""
+        payload = {
             "type": "waiting_for_input",
             "question": question or "Please provide the requested input.",
             "node_id": node_id,
             "agent_name": agent,
             "task_id": task_id,
-        })
+        }
+        if options:
+            payload["options"] = list(options)
+        if hitl_mode:
+            payload["hitl_mode"] = hitl_mode
+        if call_id:
+            payload["call_id"] = call_id
+        await self._safe_send(payload)
 
     async def plan_completed(self, outputs, nodes=None, total_tokens=0):
         await self._safe_send({

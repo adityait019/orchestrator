@@ -32,9 +32,10 @@ Rather than embedding business logic inside the orchestrator, Nexus dynamically 
 
 | File                                   | Responsibility                                                                                               |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| **agents/agent.py**                    | **Nexus** root agent definition, Azure OpenAI/LiteLLM integration, agent instructions, sub-agent management |
-| **agents/remote_agent_connections.py** | Remote agent connection utilities for A2A protocol communication                                             |
-| **agents/hitl_handler.py**             | Optional Human-in-the-Loop (HITL) handler for agent decision points                                          |
+| **agents/agent.py**                    | **Nexus** root agent definition, LiteLLM integration, `_nexus_instruction`, ADK tools (`load_memory_tool`, `get_user_choice`, `delegate_to_remote_agent_tool`) |
+| **agents/remote_agent_connections.py** | Remote agent connection utilities (`RemoteServerManager`) for A2A protocol communication                                             |
+| **agents/hitl_handler.py**             | Model callbacks (`ensure_tool_ids` safety net and enforcement of tool-based delegation over raw `transfer_to_agent`)                   |
+| **tools/delegation_tool.py**           | ADK `FunctionTool` (`delegate_to_remote_agent`) with Agent-Card-driven dynamic `ToolContext.request_confirmation` and A2A streaming  |
 
 ### API Routers
 
@@ -44,8 +45,11 @@ Rather than embedding business logic inside the orchestrator, Nexus dynamically 
 | **routers/run_agent_router.py** | REST endpoint for synchronous agent execution (`POST /run/`)                  |
 | **routers/file_router.py**      | File management endpoints (upload, download, artifact serving)                |
 | **routers/upload_router.py**    | Multi-file upload handling with session integration                           |
-| **routers/dashboard_router.py** | Admin dashboard endpoints for monitoring active workflows and agents etc.     |
-| **routers/histoy_router.py**    | Endpoints for chat-history                                                    |
+| **routers/history_router.py**      | Authenticated chat-history REST endpoints (`/api/history/*`)                  |
+| **routers/dashboard_router.py**    | Admin dashboard endpoints for monitoring workflows, invocations, and agents   |
+| **routers/evaluation/**            | Evaluation KPIs (`/admin/evaluation/overview`, `/agents`, `/timeseries`)      |
+| **api/orch_panel.py**              | Password-protected LAN/localhost admin control panel mounted at `/__ctrl__`   |
+| **api/swagger_ui.py**              | Password-protected Swagger UI (`/docs`) and ReDoc (`/redoc`)                  |
 
 ### Real-Time Communication (WebSocket)
 
@@ -130,9 +134,11 @@ Rather than embedding business logic inside the orchestrator, Nexus dynamically 
 | **pyproject.toml** | Project metadata, dependencies (FastAPI, SQLAlchemy, Google ADK, LiteLLM, etc.) |
 | **observability/setup.py** | OpenTelemetry provider, OTLP/Jaeger export, and optional HTTP/FastAPI instrumentation |
 | **observability/tracing.py** | Span helpers and semantic attributes for orchestration and A2A calls |
-| **services/context_broker.py** | Builds bounded planner context from active task, plan, and completed node outputs |
-| **services/planning_service.py** | Creates dependency-aware plans from the user prompt and registered capabilities |
-| **services/plan_execution_service.py** | Executes approved plans and resumes nodes awaiting A2A input |
+| **services/agent_runtime.py**           | Shared `agent_runtime_lock` synchronizing `root_agent.sub_agents` mutations across routers and background sync                                              |
+| **services/concurrency.py**             | `SessionExecutionCoordinator` (per-session turn serialization + bounded lock cache) and `external_io_semaphore`                                             |
+| **services/context_broker.py**          | Builds bounded session context envelopes (`recent_turns`, `rolling_summary`, `session_entities`, `session_files`, active task/plan, and scoped memories)     |
+| **services/planning_service.py**        | Intent triage (`direct_chat`, `clarify`, `fast_execute`, `planned_workflow`), DAG planning, conversational plan modification, replanning, and synthesis     |
+| **services/plan_execution_service.py**  | Executes approved DAG plans in bounded parallel waves with transient retries/timeouts and resumes nodes awaiting A2A input                                  |
 
 ### Testing & Development Tools
 
@@ -149,37 +155,36 @@ Rather than embedding business logic inside the orchestrator, Nexus dynamically 
 ### Request → Orchestration Workflow
 
 ```
-1. WebSocket Message (User Prompt)
+1. WebSocket Message (User Prompt) + Token / BFF Auth (`get_current_user_from_token`)
    ↓
-2. WebSocketHandler.handle() receives message
+2. WebSocketHandler.handle() ensures ADK session, peeks uploads, and runs ContextBroker
+   (recent_turns + rolling_summary + session_entities + session_files + scoped memories)
    ↓
-3. WorkflowService.start_workflow() → creates OrchestrationSession (UUID)
+3. WorkflowService.start_workflow() + auto-titling → creates/loads OrchestrationSession
    ↓
-4. AgentExecutionService.start_root_invocation()
-   → creates AgentInvocation row (Nexus, step_order=1, status=working)
+4. Intent Triage via PlanningService.analyze_and_plan():
+   - `direct_chat` / `clarify` → Nexus answers or clarifies directly (no plan/HITL; uploads preserved)
+   - `fast_execute` → single low-risk read-only lookup runs immediately without approval gate
+   - `planned_workflow` → multi-step DAG or approval-required action awaits natural approval/modification
+   - `fallback` → Resumable ADK App (`ResumabilityConfig(is_resumable=True)`) runs `root_agent`
+     with `delegate_to_remote_agent`, `get_user_choice`, and `load_memory_tool`
    ↓
-5. Runner.run_async(new_message=Content(text=prompt))
-   → calls Nexus agent with message
+5. Dynamic HITL & Execution:
+   - ADK confirmation (`ToolContext.request_confirmation`) / `get_user_choice` pauses invocation_id
+   - PlanExecutionService runs approved DAG nodes in parallel waves with transient transport retries
+   - Remote A2A agents stream via A2AAgentAdapter (with protected `tool_context` metadata)
    ↓
-6. Nexus Decision:
-   - Receives active+healthy agents dynamically
-   - Routes request to 1+ sub-agents via RemoteServerManager (A2A protocol)
-   ↓
-7. Sub-agent Execution:
-   - For each sub-agent: create AgentInvocation row (step_order increments)
-   - Send JSON-RPC call via A2A with file_data references
-   - Receive streaming response
-   ↓
-8. Status Updates:
+6. Status Updates & Synthesis:
    - EventProcessor → WSEmitter → WebSocket client
-   - Types: status, plan, waiting_for_input, invocation_started, tool_progress, artifact, invocation_completed
+   - Types: status, bot_message, waiting_for_input (with optional `options`/`hitl_mode`),
+     plan_completed, plan_failed, plan_cancelled, tool_call, tool_result, file_processed, done
    ↓
-9. WorkflowService.complete_workflow()
-   → marks OrchestrationSession as completed
-   ↓
-10. Session preserved for the next prompt (ADK session_id keeps conversation context)
-11. If an A2A agent returns `input-required`, persist `orchestrator.task` and resume later
-    with the same `task_id` and `context_id` after a `user_response` message.
+7. Failure Recovery & Finalization:
+   - On node failure: PlanningService.replan() can propose a recovery plan for approval
+   - On completion: PlanningService.synthesize_response() produces a natural grounded answer
+   - Syncs ADK session memory (`DatabaseMemoryService`), `chat_messages`, and OTel spans
+   - If an A2A agent returns `input-required`, persists `orchestrator.task` and resumes with the
+     same `task_id` and `context_id` (or lets the user cancel to switch topics)
 ```
 
 ---
@@ -616,11 +621,14 @@ uvicorn main:app --reload --port 8000
 
 | Endpoint                                  | Purpose                               |
 | ----------------------------------------- | ------------------------------------- |
-| `http://localhost:8080/docs`              | **Swagger UI** (interactive API docs) |
-| `http://localhost:8080/redoc`             | ReDoc (alternative API docs)          |
-| `ws://localhost:8080/ws/{session_id}`     | WebSocket endpoint                    |
-| `GET http://localhost:8080/agents/active` | List active agents                    |
-| `POST http://localhost:8080/run/`         | Sync agent execution                  |
+| `http://localhost:8000/docs`              | **Swagger UI** (password-protected)   |
+| `http://localhost:8000/redoc`             | ReDoc (password-protected)            |
+| `http://localhost:8000/__ctrl__`          | Admin Control Panel                   |
+| `ws://localhost:8000/ws/{session_id}`     | WebSocket endpoint                    |
+| `GET http://localhost:8000/agents/active` | List active agents                    |
+| `POST http://localhost:8000/run/`         | Sync agent execution (authenticated)  |
+| `GET http://localhost:8000/health`        | Liveness probe                        |
+| `GET http://localhost:8000/ready`         | Database readiness probe (`SELECT 1`) |
 
 ### Health Check
 
@@ -844,8 +852,8 @@ Response:
 ### Common Commands
 
 ````bash
-# Run tests
-pytest tests/ -v
+# Run unit tests
+uv run python -m unittest discover -s tests -v
 
 # Format code
 black .
@@ -984,15 +992,14 @@ MIT — see [LICENSE](LICENSE).
 
 Current implementation includes:
 
-- [x] Multi-agent workflow planning
-- [x] Planner module and dependency-aware execution
-- [x] Durable plan approval and A2A input-required resume
-- [x] OpenTelemetry tracing and AgentEvent persistence
+- [x] Intent triage (`direct_chat`, `clarify`, `fast_execute`, `planned_workflow`) & conversational plan modification
+- [x] ADK Resumable `App` (`ToolContext.request_confirmation`, `get_user_choice`) & Agent-Card-driven dynamic HITL
+- [x] Parallel DAG execution where dependencies allow it, plus transient transport retries
+- [x] Dynamic workflow replanning on node failure & grounded response synthesis
+- [x] Durable plan approval, A2A `input-required` resume, and unified `ChatHistoryService` + `DatabaseMemoryService`
+- [x] OpenTelemetry tracing, `AgentEvent` persistence, and `/health` + `/ready` probes
 
 Remaining improvements:
 
-- [ ] Parallel execution where dependencies allow it
-- [ ] Retry and recovery policies
-- [ ] Dynamic workflow replanning
-- [ ] Capability-based scheduling
-- [ ] Trace/timeline UI and production authentication
+- [ ] Distributed locking/state for multi-worker horizontal scaling
+- [ ] Trace/timeline UI enhancements & CI/CD deployment manifests

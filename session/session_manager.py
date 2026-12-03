@@ -124,6 +124,19 @@ class SessionManager:
     # Attachment logic
     # -----------------------------
 
+    async def peek_last_upload(self, user_id: str, session_id: str):
+        """Return the latest upload metadata without discarding it."""
+        key = self._key(user_id, session_id)
+        mirror = self.active_sessions.get(key)
+        if mirror and mirror.get("last_upload"):
+            return mirror["last_upload"]
+
+        session = await self.get_session(user_id, session_id)
+        if session and session.state:
+            return session.state.get("session", {}).get("last_upload")
+
+        return None
+
     async def consume_last_upload(self, user_id: str, session_id: str):
         key = self._key(user_id, session_id)
 
@@ -137,12 +150,9 @@ class SessionManager:
 
         return None
 
-    async def attach_last_upload(self, parts: list[Part], user_id: str, session_id: str):
-        last_upload = await self.consume_last_upload(user_id, session_id)
-        if not last_upload:
-            return parts
-
-        for url in last_upload.get("file_urls", []):
+    def build_file_parts(self, urls: list[str]) -> list[Part]:
+        parts: list[Part] = []
+        for url in urls:
             clean_url = url.split("?")[0]
             mime, _ = mimetypes.guess_type(clean_url)
             parts.append(
@@ -153,7 +163,14 @@ class SessionManager:
                     )
                 )
             )
+        return parts
 
+    async def attach_last_upload(self, parts: list[Part], user_id: str, session_id: str):
+        last_upload = await self.consume_last_upload(user_id, session_id)
+        if not last_upload:
+            return parts
+
+        parts.extend(self.build_file_parts(last_upload.get("file_urls", [])))
         return parts
 
 

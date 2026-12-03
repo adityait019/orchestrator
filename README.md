@@ -473,14 +473,14 @@ The following features are planned for future releases.
 - [x] Planner module
 - [x] Multi-agent workflow planning
 - [x] Dependency-aware sequential execution
-- [ ] Dynamic replanning
+- [x] Dynamic replanning
 
 ## Execution Engine
 
-- [ ] Parallel Agent Execution
-- [ ] Retry Policies
+- [x] Parallel Agent Execution
+- [x] Retry Policies
 - [x] Workflow resume after A2A `input-required`
-- [ ] Retry and recovery policies
+- [x] Intent triage, `ContextBroker`, and ADK-native dynamic HITL
 
 ## Observability
 
@@ -493,7 +493,7 @@ The following features are planned for future releases.
 - [ ] Plugin-based Capability Providers
 - [ ] Multiple LLM Providers
 - [ ] Kubernetes Deployment
-- [ ] Metrics Dashboard
+- [x] Metrics Dashboard (`/admin/evaluation/*` & `/dashboard/*`)
 
 ---
 
@@ -549,8 +549,7 @@ Current implemented capabilities include:
 - ✅ Agent dependency and event trace persistence
 - ✅ OpenTelemetry spans with Jaeger-compatible export
 
-Authentication is currently configured for development/mock testing. Production
-authentication and external identity validation will be added separately.
+REST, WebSocket, and admin endpoints validate bearer tokens (`SECRET_KEY`), optional `BFF_SHARED_SECRET`, and `ADMIN_TOKEN`, with `DEV_AUTH_ENABLED=true` available strictly for local development testing.
 
 ---
 

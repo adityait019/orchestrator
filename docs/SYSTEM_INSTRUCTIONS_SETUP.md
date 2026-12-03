@@ -1,4 +1,11 @@
-# Add this below code to google adk for SEL std
+# Legacy ADK `agent_transfer.py` Customization Note
+
+> ℹ️ **Superseded in current Nexus:**  
+> Nexus now injects Agent-Card capabilities and skills dynamically via `_nexus_instruction` in `agents/agent.py` and delegates to remote A2A agents through the ADK-native `delegate_to_remote_agent` `FunctionTool` (`tools/delegation_tool.py`) with `ToolContext.request_confirmation`. You no longer need to patch `.venv\Lib\site-packages\google\adk\flows\llm_flows\agent_transfer.py` manually.
+
+---
+
+# Legacy snippet (for reference only)
 
 file location: `.venv\Lib\site-packages\google\adk\flows\llm_flows\agent_transfer.py`
 

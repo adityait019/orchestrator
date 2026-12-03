@@ -131,7 +131,7 @@ Download a file with signed URL verification.
 
 ### POST /run/
 
-Run an agent with a prompt and session id.
+Run the Nexus ADK app synchronously for an authenticated user (`Authorization: Bearer <token>`, trusted BFF headers with `X-BFF-Secret`, or dev bypass when `DEV_AUTH_ENABLED=true`).
 
 - Request Body (JSON):
   ```json
@@ -183,16 +183,38 @@ Upload files to user-scoped storage path.
 
 ---
 
+## Health & Readiness
+
+### GET /health
+Lightweight liveness probe returning `{"status": "ok"}`.
+
+### GET /ready
+Database readiness probe executing `SELECT 1` against PostgreSQL (returns `503` if unavailable).
+
+---
+
+## Chat History
+
+### GET /api/history/sessions
+### GET /api/history/sessions/{session_id}
+### POST /api/history/messages
+### PATCH /api/history/sessions/{session_id}
+### DELETE /api/history/sessions/{session_id}
+
+All `/api/history/*` endpoints require `get_current_user` authentication and keep ADK session history synchronized with PostgreSQL `chat_messages`.
+
+---
+
 ## WebSocket Endpoint
 
 ### WebSocket `/ws/{session_id}`
 
-Establish a WebSocket connection for bidirectional real-time communication with agents.
+Establish a WebSocket connection for bidirectional real-time communication with Nexus.
 
-- URL Params:
-  - `session_id` (string): ID of the session to connect to.
-  - `user_id` (string, optional): User ID (default set as a constant).
-- The server uses `WebSocketHandler` to handle incoming/outgoing messages.
-- Used for streaming responses and live interaction with agents.
+1. Server sends `{"type": "connection_established", "session_id": "..."}`.
+2. Client must send an auth frame within 10s:
+   `{"type": "auth", "access_token": "<bearer_token>"}` (validated via `get_current_user_from_token`; `DEV_AUTH_ENABLED=true` permits explicit local dev bypass when `access_token` is omitted).
+3. Client sends `{"prompt": "..."}` (or `{"type": "user_response", "response": "..."}` / `{"type": "cancel"}`).
+4. Server streams events including `bot_message`, `status`, `agent_progress`, `tool_call`, `tool_result`, `token_usage`, `file_processed`, `waiting_for_input` (with optional `options`, `hitl_mode`, `call_id`), `plan_completed`, `plan_failed`, `plan_cancelled`, and `done`.
 
 ---

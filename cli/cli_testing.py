@@ -46,7 +46,11 @@ async def receive_chat_stream(ws) -> None:
         elif msg_type == "waiting_for_input":
             console.print("\n⏸️ [bold yellow]Input required[/bold yellow]")
             console.print(data.get("question") or "Please provide the requested input.")
-            console.print("[dim]Reply normally or send a user_response message.[/dim]")
+            options = data.get("options") or []
+            if options:
+                for idx, opt in enumerate(options, start=1):
+                    console.print(f"  [cyan]{idx}.[/cyan] {opt}")
+            console.print("[dim]Reply with your choice, an adjustment, or 'cancel'.[/dim]")
         elif msg_type == "plan_completed":
             console.print("✅ [bold green]Plan completed[/bold green]")
             console.print(f"Total tokens: {data.get('total_tokens', 0)}")

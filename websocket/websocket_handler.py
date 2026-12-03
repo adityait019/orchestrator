@@ -3,7 +3,7 @@ import json
 import logging
 import asyncio
 
-from google.genai.types import Content, Part
+from google.genai.types import Content, FunctionResponse, Part
 from fastapi import WebSocketDisconnect, HTTPException
 
 from websocket.ws_emitter import WSEmitter
@@ -41,18 +41,64 @@ INPUT_REQUIRED_STATES = {
 }
 
 
-def _format_input_question(value) -> str:
-    """Return the actionable question from an agent's input payload."""
-    if isinstance(value, dict):
-        return str(value.get("message") or value.get("question") or value)
+def _extract_input_payload(value) -> tuple[str, list[str]]:
+    """Extract actionable question and optional suggested choices from A2A input payloads."""
+    payload = value
     if isinstance(value, str):
         try:
             payload = json.loads(value)
         except (TypeError, ValueError):
-            return value
-        if isinstance(payload, dict):
-            return str(payload.get("message") or payload.get("question") or value)
-    return str(value or "Please provide the requested input.")
+            return value, []
+    if isinstance(payload, dict):
+        questions = payload.get("questions")
+        options = payload.get("options") or payload.get("suggestions") or []
+        opts = [str(o) for o in options if str(o).strip()] if isinstance(options, list) else []
+        if isinstance(questions, list) and questions:
+            q_text = "\n".join(f"- {q}" for q in questions) if len(questions) > 1 else str(questions[0])
+            return q_text, opts
+        q_text = str(payload.get("message") or payload.get("question") or payload.get("content") or value)
+        return q_text, opts
+    return str(value or "Please provide the requested input."), []
+
+
+def _format_input_question(value) -> str:
+    """Return the actionable question from an agent's input payload."""
+    question, _ = _extract_input_payload(value)
+    return question
+
+
+def _resolve_adk_hitl_reply(pending: dict, user_reply: str) -> tuple[bool, dict]:
+    """Convert a natural user reply into ADK ToolConfirmation (confirmed, payload)."""
+    text = (user_reply or "").strip()
+    lowered = text.lower().rstrip(".!")
+    options = list(pending.get("options") or [])
+    selected = None
+    if text.isdigit() and options:
+        idx = int(text) - 1
+        if 0 <= idx < len(options):
+            selected = str(options[idx])
+    elif options:
+        for opt in options:
+            if str(opt).strip().lower() == lowered:
+                selected = str(opt)
+                break
+
+    approve_words = {"yes", "y", "approve", "approved", "proceed", "go ahead", "confirm", "ok", "okay", "sure"}
+    reject_words = {"no", "n", "reject", "cancel", "stop", "abort", "never mind", "nevermind"}
+
+    if selected is not None:
+        sel_lower = selected.lower()
+        if any(w in sel_lower for w in ("cancel", "reject", "no", "abort")):
+            return False, {"user_reply": text, "selected_option": selected}
+        if any(w in sel_lower for w in ("confirm", "yes", "proceed", "approve")):
+            return True, {"user_reply": text, "selected_option": selected}
+        return False, {"user_reply": selected, "selected_option": selected}
+
+    if lowered in approve_words:
+        return True, {"user_reply": text}
+    if lowered in reject_words:
+        return False, {"user_reply": text}
+    return False, {"user_reply": text}
 
 
 def _log_message_shape(value) -> str:
@@ -80,7 +126,7 @@ class WebSocketHandler:
             else None
         )
 
-    async def _run_runner_turn(self, *, user_id, session_id, user_msg, processor, context):
+    async def _run_runner_turn(self, *, user_id, session_id, user_msg, processor, context, invocation_id=None):
         """Serialize ADK mutations for a conversation while allowing other sessions."""
         async with session_execution_coordinator.turn(user_id, session_id):
             with trace_span("nexus.turn", **{
@@ -88,11 +134,14 @@ class WebSocketHandler:
                 "user.id": user_id,
                 "orchestrator.workflow_id": context.get("workflow_id"),
             }):
-                async for event in self.runner.run_async(
-                    user_id=user_id,
-                    session_id=session_id,
-                    new_message=user_msg,
-                ):
+                run_kwargs = {
+                    "user_id": user_id,
+                    "session_id": session_id,
+                    "new_message": user_msg,
+                }
+                if invocation_id:
+                    run_kwargs["invocation_id"] = invocation_id
+                async for event in self.runner.run_async(**run_kwargs):
                     try:
                         await processor.process(event, context)
                         logger.info("Processed event: %s", event)
@@ -150,28 +199,70 @@ class WebSocketHandler:
             logger.exception("[MEMORY SEARCH FAILED]")
             return []
 
-    async def _save_plan_conversation(self, *, user_id, session_id, prompt, plan, result):
-        """Make direct A2A plan turns visible to Nexus's ADK memory."""
+    async def _persist_chat_pair(
+        self,
+        *,
+        user_id: str,
+        tenant_id: str | None,
+        session_id: str,
+        user_text: str,
+        ai_text: str,
+        agent_name: str = "Nexus",
+    ) -> None:
+        """Persist a turn to both ADK session history and chat_history_service."""
         try:
-            await self.session_manager.append_conversation_message(
-                user_id, session_id, role="user", text=prompt
-            )
-            if plan.get("status") == "completed":
-                text = "Plan completed.\n" + json.dumps(result or {}, default=str)
-            elif plan.get("status") == "awaiting_approval":
-                text = "Proposed plan: " + str(plan.get("summary") or "")
-            else:
-                node_id = plan.get("current_node_id")
-                node = next((n for n in plan.get("nodes", []) if n.get("node_id") == node_id), {})
-                text = str(node.get("output") or "The plan is waiting for additional input.")
-            await self.session_manager.append_conversation_message(
-                user_id, session_id, role="model", text=text
-            )
-            await self._sync_session_memory(user_id, session_id)
+            if self.session_manager is not None:
+                await self.session_manager.append_conversation_message(
+                    user_id, session_id, role="user", text=user_text
+                )
+                await self.session_manager.append_conversation_message(
+                    user_id, session_id, role="model", text=ai_text
+                )
+                await self._sync_session_memory(user_id, session_id)
         except Exception:
-            # Chat-history persistence must never terminate an otherwise valid
-            # A2A turn; the durable plan state is saved separately.
-            logger.exception("[PLAN CHAT HISTORY SAVE FAILED]")
+            logger.exception("[ADK CHAT HISTORY SAVE FAILED]")
+        try:
+            if user_text:
+                await chat_history_service.append_message(
+                    session_manager=self.session_manager,
+                    user_id=user_id,
+                    tenant_id=tenant_id,
+                    session_id=session_id,
+                    message={"type": "user", "content": user_text},
+                )
+            if ai_text:
+                await chat_history_service.append_message(
+                    session_manager=self.session_manager,
+                    user_id=user_id,
+                    tenant_id=tenant_id,
+                    session_id=session_id,
+                    message={"type": "ai", "content": ai_text, "agent_name": agent_name},
+                )
+        except Exception:
+            logger.exception("[CHAT HISTORY DB SAVE FAILED]")
+
+    async def _save_plan_conversation(self, *, user_id, session_id, prompt, plan, result, tenant_id=None, summary_text=None):
+        """Make direct A2A plan turns visible to both ADK memory and chat history APIs."""
+        if summary_text:
+            text = summary_text
+        elif plan.get("status") == "completed":
+            text = "Plan completed.\n" + json.dumps(result or {}, default=str)
+        elif plan.get("status") == "awaiting_approval":
+            text = "Proposed plan: " + str(plan.get("summary") or "")
+        elif plan.get("status") == "cancelled":
+            text = "Cancelled the proposed plan."
+        else:
+            node_id = plan.get("current_node_id")
+            node = next((n for n in plan.get("nodes", []) if n.get("node_id") == node_id), {})
+            text = str(node.get("output") or "The plan is waiting for additional input.")
+        await self._persist_chat_pair(
+            user_id=user_id,
+            tenant_id=tenant_id,
+            session_id=session_id,
+            user_text=prompt,
+            ai_text=text,
+            agent_name="Nexus",
+        )
 
     async def _finalize_plan_turn(
         self,
@@ -185,6 +276,7 @@ class WebSocketHandler:
         emitter: WSEmitter,
         result: dict,
         agents: list,
+        tenant_id: str | None = None,
     ) -> dict:
         """Emit plan outcome events, optionally propose recovery replan, and persist state."""
         total_tokens = sum(r.total_tokens or 0 for r in invocation_ctx.runtimes.values())
@@ -193,11 +285,14 @@ class WebSocketHandler:
             node_id = pending_plan.get("current_node_id")
             node = next((n for n in pending_plan.get("nodes", []) if n.get("node_id") == node_id), {})
             task_question = (orch_state.task or {}).get("question")
+            q_text, q_opts = _extract_input_payload(task_question or node.get("output"))
             await emitter.waiting_for_input(
-                _format_input_question(task_question or node.get("output")),
+                q_text,
                 node_id=node_id,
                 agent=node.get("agent_name"),
                 task_id=(orch_state.task or {}).get("task_id"),
+                options=q_opts or None,
+                hitl_mode="input_required",
             )
         elif status == "failed":
             error = pending_plan.get("error") or "Plan execution failed."
@@ -232,15 +327,27 @@ class WebSocketHandler:
                     total_tokens,
                 )
         else:
-            await emitter.bot_message("Plan completed.", agent="Nexus")
+            answer = await self.planner.synthesize_response(
+                user_request=prompt,
+                plan=pending_plan,
+                outputs=result or {},
+            )
+            await emitter.bot_message(answer, agent="Nexus")
             await emitter.plan_completed(
                 result,
                 pending_plan.get("nodes"),
                 total_tokens,
             )
+            await self._save_plan_conversation(
+                user_id=user_id, session_id=session_id,
+                prompt=prompt, plan=pending_plan, result=result,
+                tenant_id=tenant_id, summary_text=answer,
+            )
+            return pending_plan
         await self._save_plan_conversation(
             user_id=user_id, session_id=session_id,
             prompt=prompt, plan=pending_plan, result=result,
+            tenant_id=tenant_id,
         )
         return pending_plan
 
@@ -340,6 +447,8 @@ class WebSocketHandler:
                     user_id=user_id,
                     tenant_id=tenant_id,
                 )
+                if hasattr(self.workflow, "update_title_if_default"):
+                    await self.workflow.update_title_if_default(session_id, prompt)
 
                 logger.info("Workflow started: %s", workflow.session_id)
                 invocation_ctx = InvocationContext()
@@ -398,13 +507,89 @@ class WebSocketHandler:
                     "continued_task": active_task if is_continuation else None,
                 })
 
+                pending_adk_hitl = (orch_state.memory or {}).get("pending_adk_hitl")
+                if isinstance(pending_adk_hitl, dict) and pending_adk_hitl.get("call_id") and pending_adk_hitl.get("invocation_id"):
+                    if message_type == "cancel" or prompt.lower().strip() in {"/cancel", "cancel", "never mind", "nevermind", "stop", "new task"}:
+                        orch_state.memory.pop("pending_adk_hitl", None)
+                        await self.state_manager.save_orchestration_state(user_id, session_id, orch_state)
+                        await emitter.bot_message("Okay, cancelled.", agent="Nexus")
+                        await emitter.done()
+                        continue
+                    orch_state.memory.pop("pending_adk_hitl", None)
+                    await self.state_manager.save_orchestration_state(user_id, session_id, orch_state)
+                    root_invocation, _ = await self.agent_service.start_invocation(
+                        workflow_id=workflow.session_id,
+                        user_id=user_id,
+                        session_id=session_id,
+                        agent_name="Nexus",
+                        prompt=prompt,
+                        args={"adk_hitl_resume": pending_adk_hitl.get("type"), "trace_id": invocation_ctx.trace_id},
+                    )
+                    runtime = AgentRuntime(invocation_id=root_invocation.id, agent_name="Nexus")
+                    invocation_ctx.runtimes[root_invocation.id] = runtime
+                    invocation_ctx.active_invocation_id = root_invocation.id
+                    await self.session_manager.set_tool_context(
+                        user_id, session_id, {"access_token": token, "user_id": user_id, "role": roles, "user_request": prompt, "tenant_id": tenant_id},
+                    )
+                    if pending_adk_hitl.get("type") == "adk_confirmation":
+                        confirmed, tc_payload = _resolve_adk_hitl_reply(pending_adk_hitl, prompt)
+                        fr = FunctionResponse(
+                            id=pending_adk_hitl["call_id"],
+                            name="adk_request_confirmation",
+                            response={
+                                "confirmed": confirmed,
+                                "hint": pending_adk_hitl.get("hint", ""),
+                                "payload": tc_payload,
+                            },
+                        )
+                    else:
+                        options = list(pending_adk_hitl.get("options") or [])
+                        selected_choice = prompt
+                        if prompt.strip().isdigit() and options:
+                            idx = int(prompt.strip()) - 1
+                            if 0 <= idx < len(options):
+                                selected_choice = str(options[idx])
+                        fr = FunctionResponse(
+                            id=pending_adk_hitl["call_id"],
+                            name=pending_adk_hitl.get("tool_name") or "get_user_choice",
+                            response={"result": selected_choice},
+                        )
+                    resume_msg = Content(role="user", parts=[Part(function_response=fr)])
+                    await emitter.status("turn_started")
+                    try:
+                        await self._run_runner_turn(
+                            user_id=user_id,
+                            session_id=session_id,
+                            user_msg=resume_msg,
+                            processor=processor,
+                            context=context,
+                            invocation_id=pending_adk_hitl["invocation_id"],
+                        )
+                    except Exception:
+                        logger.exception("[ADK HITL RESUME ERROR]")
+                        await emitter.bot_message("❌ Failed to resume confirmation. Please try again.")
+                        await emitter.done()
+                        continue
+                    active_inv = invocation_ctx.runtimes.get(invocation_ctx.active_invocation_id)
+                    out = (active_inv.output_payload if active_inv and active_inv.output_payload else (active_inv.buffer if active_inv else ""))
+                    if active_inv and not active_inv.completed and not (orch_state.memory or {}).get("pending_adk_hitl"):
+                        await self.agent_service.complete_invocation(active_inv.invocation_id, out, active_inv.input_tokens, active_inv.output_tokens, active_inv.total_tokens)
+                    if out:
+                        await self._persist_chat_pair(user_id=user_id, tenant_id=tenant_id, session_id=session_id, user_text=prompt, ai_text=str(out), agent_name=active_inv.agent_name if active_inv else "Nexus")
+                    await self.state_manager.save_orchestration_state(user_id, session_id, orch_state)
+                    await emitter.done()
+                    continue
+
                 pending_plan = orch_state.plan or {}
                 if pending_plan.get("status") == "awaiting_input":
-                    if message_type == "cancel" or prompt.lower() in {"/cancel", "cancel"}:
+                    if message_type == "cancel" or prompt.lower().strip() in {"/cancel", "cancel", "never mind", "nevermind", "stop", "new task"}:
                         pending_plan["status"] = "cancelled"
                         orch_state.plan = pending_plan
+                        orch_state.task = None
+                        orch_state.active_agent = None
                         await self.state_manager.save_orchestration_state(user_id, session_id, orch_state)
                         await emitter._safe_send({"type": "plan_cancelled", "plan_id": pending_plan.get("plan_id")})
+                        await emitter.bot_message("Cancelled the pending task.", agent="Nexus")
                         await emitter.done()
                         continue
                     if message_type not in (None, "user_response"):
@@ -439,6 +624,7 @@ class WebSocketHandler:
                             emitter=emitter,
                             result=result,
                             agents=agents_snapshot,
+                            tenant_id=tenant_id,
                         )
                     except Exception as exc:
                         logger.exception("[PLAN RESUME ERROR]")
@@ -452,10 +638,22 @@ class WebSocketHandler:
                     continue
 
                 if pending_plan.get("status") == "awaiting_approval":
-                    answer = prompt.lower().strip()
-                    if answer in {"yes", "y", "approve", "proceed"}:
+                    agents_snapshot = list(root_agent.sub_agents)
+                    adk_session = await self.session_manager.get_session(user_id, session_id)
+                    recent_turns = self.context_broker.extract_recent_turns(adk_session)
+                    approval_decision = await self.planner.classify_approval_reply(
+                        pending_plan=pending_plan,
+                        user_reply=prompt,
+                        agents=agents_snapshot,
+                        context=self.context_broker.build_planner_context(
+                            orchestration_state=orch_state,
+                            prompt=prompt,
+                            recent_turns=recent_turns,
+                        ),
+                    )
+                    action = approval_decision.get("action")
+                    if action == "approve":
                         try:
-                            agents_snapshot = list(root_agent.sub_agents)
                             pending_plan["status"] = "running"
                             invocation_ctx.root_invocation_id = int(pending_plan["root_invocation_id"])
                             result = await self._execute_plan_turn(
@@ -479,6 +677,7 @@ class WebSocketHandler:
                                 emitter=emitter,
                                 result=result,
                                 agents=agents_snapshot,
+                            tenant_id=tenant_id,
                             )
                         except Exception as exc:
                             logger.exception("[PLAN EXECUTION ERROR]")
@@ -491,16 +690,49 @@ class WebSocketHandler:
                             await emitter.done()
                         continue
 
-                    if answer in {"no", "n", "cancel"}:
+                    if action == "cancel":
                         pending_plan["status"] = "cancelled"
                         orch_state.plan = pending_plan
+                        orch_state.task = None
                         await self.state_manager.save_orchestration_state(user_id, session_id, orch_state)
-                        await emitter.bot_message("Okay, I cancelled the proposed plan.", agent="Nexus")
+                        cancel_msg = "Okay, I cancelled the proposed plan."
+                        await emitter.bot_message(cancel_msg, agent="Nexus")
+                        await self._persist_chat_pair(
+                            user_id=user_id, tenant_id=tenant_id, session_id=session_id,
+                            user_text=prompt, ai_text=cancel_msg,
+                        )
+                        await emitter.done()
+                        continue
+
+                    if action == "modify" and approval_decision.get("plan"):
+                        updated_plan = approval_decision["plan"]
+                        orch_state.plan = updated_plan
+                        await self.state_manager.save_orchestration_state(user_id, session_id, orch_state)
+                        steps = "\n".join(
+                            f"{index}. {node['agent_name']}: {node['query']}"
+                            for index, node in enumerate(updated_plan["nodes"], start=1)
+                        )
+                        msg = f"Updated plan: {updated_plan['summary']}\n\n{steps}\n\nProceed? (yes/no)"
+                        await emitter.bot_message(msg, agent="Nexus")
+                        await self._persist_chat_pair(
+                            user_id=user_id, tenant_id=tenant_id, session_id=session_id,
+                            user_text=prompt, ai_text=msg,
+                        )
+                        await emitter.done()
+                        continue
+
+                    if action == "question" and approval_decision.get("answer"):
+                        q_answer = f"{approval_decision['answer']}\n\n(Your proposed plan is still waiting — reply 'yes' to proceed, 'no' to cancel, or tell me how to adjust it.)"
+                        await emitter.bot_message(q_answer, agent="Nexus")
+                        await self._persist_chat_pair(
+                            user_id=user_id, tenant_id=tenant_id, session_id=session_id,
+                            user_text=prompt, ai_text=q_answer,
+                        )
                         await emitter.done()
                         continue
 
                     await emitter.bot_message(
-                        "A plan is waiting for approval. Reply 'yes' to execute it or 'no' to cancel.",
+                        "A plan is waiting for approval. Reply 'yes' to execute it, 'no' to cancel, or tell me how to modify it.",
                         agent="Nexus",
                     )
                     await emitter.done()
@@ -554,46 +786,111 @@ class WebSocketHandler:
                 # BUILD MESSAGE
                 # =========================
                 parts = [Part(text=prompt)]
+                peeked_upload = None
+                if hasattr(self.session_manager, "peek_last_upload"):
+                    peeked_upload = await self.session_manager.peek_last_upload(user_id, session_id)
+                peeked_urls = list((peeked_upload or {}).get("file_urls", []) or [])
+                existing_session_files = list((orch_state.memory or {}).get("session_files", []) or [])
+                uploaded_file_urls = list(dict.fromkeys([*existing_session_files, *peeked_urls]))
+                if peeked_urls:
+                    if orch_state.memory is None:
+                        orch_state.memory = {}
+                    orch_state.memory["session_files"] = uploaded_file_urls[-10:]
 
-                parts = await self.session_manager.attach_last_upload(
-                    parts, user_id, session_id
-                )
-
-                uploaded_file_urls = [
-                    part.file_data.file_uri
-                    for part in parts
-                    if getattr(part, "file_data", None) is not None
-                    and getattr(part.file_data, "file_uri", None)
-                ]
-
+                adk_session = await self.session_manager.get_session(user_id, session_id)
+                recent_turns = self.context_broker.extract_recent_turns(adk_session)
                 memories = await self._search_scoped_memories(user_id, prompt)
-                plan = await self.planner.create_plan(
+                planner_context = self.context_broker.build_planner_context(
+                    orchestration_state=orch_state,
                     prompt=prompt,
-                    agents=list(root_agent.sub_agents),
-                    uploaded_file_urls=uploaded_file_urls,
-                    context=self.context_broker.build_planner_context(
-                        orchestration_state=orch_state,
-                        prompt=prompt,
-                        memories=memories,
-                    ),
+                    memories=memories,
+                    recent_turns=recent_turns,
+                    session_files=uploaded_file_urls,
                 )
+                agents_snapshot = list(root_agent.sub_agents)
+                decision = await self.planner.analyze_and_plan(
+                    prompt=prompt,
+                    agents=agents_snapshot,
+                    uploaded_file_urls=uploaded_file_urls,
+                    context=planner_context,
+                )
+                route_mode = decision.get("route", "fallback")
+                intent_label = decision.get("intent", "general")
+                logger.info("[INTENT ROUTE] route=%s intent=%s", route_mode, intent_label)
+
+                if route_mode in {"direct_chat", "clarify"} and decision.get("direct_response"):
+                    direct_answer = decision["direct_response"]
+                    await self.agent_service.complete_invocation(
+                        root_invocation.id,
+                        {"route": route_mode, "intent": intent_label, "text": direct_answer},
+                    )
+                    runtime.completed = True
+                    await self.state_manager.save_orchestration_state(user_id, session_id, orch_state)
+                    await emitter.bot_message(direct_answer, agent="Nexus")
+                    await self._persist_chat_pair(
+                        user_id=user_id,
+                        tenant_id=tenant_id,
+                        session_id=session_id,
+                        user_text=prompt,
+                        ai_text=direct_answer,
+                        agent_name="Nexus",
+                    )
+                    await emitter.done()
+                    continue
+
+                plan = decision.get("plan")
                 if plan:
                     plan["root_invocation_id"] = root_invocation.id
-                    # Confidential/request-specific values travel through
-                    # protocol metadata, not the LLM-visible node message.
-                    # Remote agents must keep this context out of prompts and
-                    # logs unless a specific tool explicitly needs it.
                     plan["tool_context"] = {
                         "user_request": prompt,
                         "user_id": user_id,
                         "tenant_id": tenant_id,
                     }
+                    if any(n.get("use_uploaded_files") for n in plan.get("nodes", [])):
+                        await self.session_manager.consume_last_upload(user_id, session_id)
                     orch_state.plan = plan
                     await self.agent_service.complete_invocation(
                         root_invocation.id,
-                        {"plan": plan},
+                        {"route": route_mode, "intent": intent_label, "plan": plan},
                     )
                     runtime.completed = True
+                    if route_mode == "fast_execute":
+                        await emitter.status("fast_execute_started", intent=intent_label)
+                        try:
+                            result = await self._execute_plan_turn(
+                                user_id=user_id,
+                                session_id=session_id,
+                                plan=plan,
+                                root_invocation_id=root_invocation.id,
+                                workflow_id=workflow.session_id,
+                                agents=agents_snapshot,
+                                processor=processor,
+                                invocation_ctx=invocation_ctx,
+                                tenant_id=tenant_id,
+                            )
+                            plan = await self._finalize_plan_turn(
+                                user_id=user_id,
+                                session_id=session_id,
+                                prompt=prompt,
+                                pending_plan=plan,
+                                orch_state=orch_state,
+                                invocation_ctx=invocation_ctx,
+                                emitter=emitter,
+                                result=result,
+                                agents=agents_snapshot,
+                            tenant_id=tenant_id,
+                            )
+                        except Exception as exc:
+                            logger.exception("[FAST EXECUTE ERROR]")
+                            plan["status"] = "failed"
+                            plan["error"] = str(exc)
+                            await emitter.bot_message("Request execution failed. Please try again.", agent="Nexus")
+                        finally:
+                            orch_state.plan = plan
+                            await self.state_manager.save_orchestration_state(user_id, session_id, orch_state)
+                            await emitter.done()
+                        continue
+
                     await self.state_manager.save_orchestration_state(user_id, session_id, orch_state)
                     steps = "\n".join(
                         f"{index}. {node['agent_name']}: {node['query']}"
@@ -609,9 +906,14 @@ class WebSocketHandler:
                         prompt=prompt,
                         plan=plan,
                         result={"summary": plan["summary"], "nodes": plan["nodes"]},
+                        tenant_id=tenant_id,
                     )
                     await emitter.done()
                     continue
+
+                parts = await self.session_manager.attach_last_upload(
+                    parts, user_id, session_id
+                )
 
                 await self.session_manager.set_tool_context(
                     user_id, session_id,

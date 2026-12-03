@@ -493,11 +493,67 @@ class EventProcessor:
             or normalized.metadata.get("tool_call_id")
         )
 
+        adk_hitl_paused = False
         if parts:
             for p in parts:
 
                 if getattr(p, "function_call", None):
                     fc = p.function_call
+                    fn_name_raw = getattr(fc, "name", None)
+                    fn_args_raw = dict(getattr(fc, "args", None) or {})
+                    if fn_name_raw == "adk_request_confirmation":
+                        tc = fn_args_raw.get("toolConfirmation") or {}
+                        orig = fn_args_raw.get("originalFunctionCall") or {}
+                        tc_payload = tc.get("payload") if isinstance(tc.get("payload"), dict) else {}
+                        hint = tc.get("hint") or tc_payload.get("question") or "Please confirm whether to proceed."
+                        options = tc_payload.get("options") or tc_payload.get("suggestions") or []
+                        if inv_ctx.orch_state is not None:
+                            if inv_ctx.orch_state.memory is None:
+                                inv_ctx.orch_state.memory = {}
+                            inv_ctx.orch_state.memory["pending_adk_hitl"] = {
+                                "type": "adk_confirmation",
+                                "invocation_id": getattr(event, "invocation_id", None),
+                                "call_id": fc.id,
+                                "tool_name": orig.get("name"),
+                                "original_args": orig.get("args") or {},
+                                "hint": hint,
+                                "options": list(options) if isinstance(options, list) else [],
+                                "payload": tc_payload,
+                            }
+                            inv_ctx.pending_state_update = True
+                        adk_hitl_paused = True
+                        await self.emitter.waiting_for_input(
+                            hint,
+                            agent=runtime.agent_name,
+                            options=options if isinstance(options, list) else None,
+                            hitl_mode="adk_confirmation",
+                            call_id=fc.id,
+                        )
+                        continue
+                    if fn_name_raw == "get_user_choice":
+                        options = list(fn_args_raw.get("options") or [])
+                        question = runtime.buffer.strip() or "Please choose an option or reply with your preference:"
+                        if inv_ctx.orch_state is not None:
+                            if inv_ctx.orch_state.memory is None:
+                                inv_ctx.orch_state.memory = {}
+                            inv_ctx.orch_state.memory["pending_adk_hitl"] = {
+                                "type": "user_choice",
+                                "invocation_id": getattr(event, "invocation_id", None),
+                                "call_id": fc.id,
+                                "tool_name": "get_user_choice",
+                                "options": options,
+                                "hint": question,
+                            }
+                            inv_ctx.pending_state_update = True
+                        adk_hitl_paused = True
+                        await self.emitter.waiting_for_input(
+                            question,
+                            agent=runtime.agent_name,
+                            options=options,
+                            hitl_mode="user_choice",
+                            call_id=fc.id,
+                        )
+                        continue
 
                     # ✅ FIX: patch missing function_call.id from A2A metadata
                     if not fc.id and a2a_tool_call_id:
@@ -595,7 +651,7 @@ class EventProcessor:
 
         task = ctx["invocation_ctx"].orch_state.task
 
-        if task and task.get("interaction") == "request_input":
+        if adk_hitl_paused or (task and task.get("interaction") == "request_input"):
             logger.info("⏸ Skipping finalize — waiting for user input")
         else:
             if is_terminal and not runtime.completed:

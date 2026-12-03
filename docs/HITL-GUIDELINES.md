@@ -1,4 +1,7 @@
-# 📘 HITL Implementation Rulebook (A2A Agent System)
+# 📘 HITL Implementation Rulebook (Remote A2A Agents)
+
+> ℹ️ **Note for Nexus Orchestrator vs. Remote A2A Agents:**  
+> This guide defines the **remote A2A agent contract** (`TaskState.input_required`, `interaction = "request_input"`, `context_id` preservation, and optional `options`/`suggestions` list). Inside Nexus itself, orchestrator-level confirmation and dynamic choices use Google ADK's resumable `App` (`ToolContext.request_confirmation`, `ToolConfirmation`, and `get_user_choice`) via `tools/delegation_tool.py`.
 
 > ⚠️ **STRICT COMPLIANCE REQUIRED**  
 > Any deviation from this guideline **WILL BREAK the system** (especially streaming + HITL behavior).

@@ -165,7 +165,9 @@ class ReplanningAndMemoryTests(unittest.IsolatedAsyncioTestCase):
         inv_ctx = InvocationContext(runtimes={1: AgentRuntime(1, "A", total_tokens=10)})
         orch_state = OrchestrationState({"plan": failed_plan})
 
-        with patch.object(handler.planner, "replan", new=AsyncMock(return_value=recovery_plan)):
+        with patch.object(handler.planner, "replan", new=AsyncMock(return_value=recovery_plan)), patch(
+            "websocket.websocket_handler.chat_history_service.append_message", new=AsyncMock(return_value=True)
+        ):
             returned = await handler._finalize_plan_turn(
                 user_id="u1",
                 session_id="s1",

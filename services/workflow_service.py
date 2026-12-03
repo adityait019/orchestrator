@@ -61,6 +61,28 @@ class WorkflowService:
 
 
 
+    async def update_title_if_default(self, session_id: str, prompt: str) -> None:
+        """Promote a default conversation title using the first meaningful user prompt."""
+        clean = " ".join((prompt or "").strip().split())
+        if not clean or clean.lower() in {"hi", "hello", "hey", "yes", "no", "ok", "okay", "thanks"}:
+            return
+        candidate = clean[:77] + "..." if len(clean) > 80 else clean
+        default_prefix = f"New Conversation {session_id[:8]}"
+        try:
+            async with self.db() as db:
+                result = await db.execute(
+                    select(OrchestrationSession).where(
+                        OrchestrationSession.session_id == session_id
+                    )
+                )
+                ws = result.scalar_one_or_none()
+                if ws and (not ws.title or ws.title == default_prefix or ws.title == "New conversation"):
+                    ws.title = candidate
+                    await db.commit()
+        except Exception:
+            # Non-critical metadata update
+            return
+
     async def complete_workflow(self, workflow_id):
         async with self.db() as db:
 

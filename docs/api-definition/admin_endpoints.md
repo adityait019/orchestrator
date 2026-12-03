@@ -7,8 +7,10 @@ This document describes the **Admin API** endpoints for managing agents, orchest
 **Base URL**
 
 ```text
-http://10.73.83.83:8000
+http://localhost:8000
 ```
+
+> Evaluation KPI endpoints are also exposed under `/admin/evaluation/overview`, `/admin/evaluation/agents`, and `/admin/evaluation/timeseries` using the same `x-admin-token` header (constant-time comparison against `SECRET_KEY`).
 
 **API Prefix**
 
