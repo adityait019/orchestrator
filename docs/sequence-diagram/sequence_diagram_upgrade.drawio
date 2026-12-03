@@ -1,181 +1,139 @@
 <mxfile host="Electron" agent="Nexus Docs Sync">
   <diagram id="sequence-flow-phase-2" name="Sequence Flow - Intent, ADK HITL &amp; Parallel A2A">
-    <mxGraphModel dx="3180" dy="1673" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3420" pageHeight="1820" math="0" shadow="1">
+    <mxGraphModel dx="1680" dy="1280" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1680" pageHeight="1260" math="0" shadow="1">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="title" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontStyle=1;fontSize=24;rounded=1;" value="Nexus Multi-Agent Orchestrator — Auth, Intent Triage, Dynamic ADK HITL &amp; Parallel A2A Sequence" vertex="1">
-          <mxGeometry height="50" width="2400" x="420" y="30" as="geometry" />
+        <mxCell id="title" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontStyle=1;fontSize=24;" value="Nexus Request Sequence — Step-by-Step Conversation Flow&lt;br&gt;Clear 7-component timeline from authentication to final response" vertex="1">
+          <mxGeometry height="58" width="1200" x="240" y="20" as="geometry" />
         </mxCell>
-        <mxCell id="client" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=14;rounded=1;" value="Client / UI / CLI" vertex="1">
-          <mxGeometry height="1560" width="150" x="60" y="120" as="geometry" />
+
+        <mxCell id="p1" parent="1" style="container=1;rounded=1;dashed=1;fillColor=#f1f5f9;strokeColor=#cbd5e1;fontColor=#334155;" value="PHASE 1: CONNECT &amp; PREPARE CONTEXT" vertex="1">
+          <mxGeometry height="190" width="1600" x="40" y="185" as="geometry" />
         </mxCell>
-        <mxCell id="ws" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=14;rounded=1;" value="WebSocketHandler&#xa;+ Auth" vertex="1">
-          <mxGeometry height="1560" width="180" x="310" y="120" as="geometry" />
+        <mxCell id="p2" parent="1" style="container=1;rounded=1;dashed=1;fillColor=#f0fdf4;strokeColor=#86efac;fontColor=#166534;" value="PHASE 2: SMART INTENT TRIAGE (FAST PATH VS PLAN)" vertex="1">
+          <mxGeometry height="205" width="1600" x="40" y="395" as="geometry" />
         </mxCell>
-        <mxCell id="state" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;fontSize=14;rounded=1;" value="ContextBroker&#xa;Session / StateManager" vertex="1">
-          <mxGeometry height="1560" width="220" x="600" y="120" as="geometry" />
+        <mxCell id="p3" parent="1" style="container=1;rounded=1;dashed=1;fillColor=#fffbeb;strokeColor=#fcd34d;fontColor=#92400e;" value="PHASE 3: DYNAMIC HUMAN-IN-THE-LOOP (ONLY IF CONFIRMATION / PLAN NEEDED)" vertex="1">
+          <mxGeometry height="215" width="1600" x="40" y="620" as="geometry" />
         </mxCell>
-        <mxCell id="planner" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#f8fce8;strokeColor=#82b366;fontStyle=1;fontSize=14;rounded=1;" value="PlanningService&#xa;(Intent, DAG, Synth)" vertex="1">
-          <mxGeometry height="1560" width="210" x="930" y="120" as="geometry" />
+        <mxCell id="p4" parent="1" style="container=1;rounded=1;dashed=1;fillColor=#faf5ff;strokeColor=#d8b4fe;fontColor=#6b21a8;" value="PHASE 4: EXECUTE REMOTE A2A AGENTS, HANDLE FOLLOW-UPS &amp; SAVE" vertex="1">
+          <mxGeometry height="345" width="1600" x="40" y="855" as="geometry" />
         </mxCell>
-        <mxCell id="Nexus" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#ffe6cc;strokeColor=#d6991d;fontStyle=1;fontSize=14;rounded=1;" value="Resumable ADK App&#xa;(Nexus + Tools)" vertex="1">
-          <mxGeometry height="1560" width="210" x="1240" y="120" as="geometry" />
+
+        <mxCell id="client" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#dcfce7;strokeColor=#16a34a;fontStyle=1;fontSize=14;rounded=1;" value="User&#xa;(UI / CLI)" vertex="1">
+          <mxGeometry height="1115" width="170" x="55" y="105" as="geometry" />
         </mxCell>
-        <mxCell id="hitl" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;fontSize=14;rounded=1;" value="Dynamic HITL&#xa;(ToolConfirmation / Choice)" vertex="1">
-          <mxGeometry height="1560" width="220" x="1550" y="120" as="geometry" />
+        <mxCell id="gw" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#dbeafe;strokeColor=#2563eb;fontStyle=1;fontSize=14;rounded=1;" value="API &amp; WebSocket&#xa;Gateway" vertex="1">
+          <mxGeometry height="1115" width="190" x="275" y="105" as="geometry" />
         </mxCell>
-        <mxCell id="executor" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;fontSize=14;rounded=1;" value="PlanExecutionService&#xa;/ delegate_to_remote_agent" vertex="1">
-          <mxGeometry height="1560" width="230" x="1870" y="120" as="geometry" />
+        <mxCell id="plan" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#ffedd5;strokeColor=#ea580c;fontStyle=1;fontSize=14;rounded=1;" value="Context &amp;&#xa;Intent Planner" vertex="1">
+          <mxGeometry height="1115" width="190" x="515" y="105" as="geometry" />
         </mxCell>
-        <mxCell id="a2a" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=14;rounded=1;" value="Pure A2A Runtime&#xa;A2AAgentAdapter" vertex="1">
-          <mxGeometry height="1560" width="210" x="2200" y="120" as="geometry" />
+        <mxCell id="hitl" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#fef9c3;strokeColor=#ca8a04;fontStyle=1;fontSize=14;rounded=1;" value="Nexus Runtime&#xa;&amp; Dynamic HITL" vertex="1">
+          <mxGeometry height="1115" width="200" x="755" y="105" as="geometry" />
         </mxCell>
-        <mxCell id="remote" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;fontSize=14;rounded=1;" value="Remote A2A Agent" vertex="1">
-          <mxGeometry height="1560" width="200" x="2500" y="120" as="geometry" />
+        <mxCell id="exec" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#f3e8ff;strokeColor=#9333ea;fontStyle=1;fontSize=14;rounded=1;" value="Parallel Executor&#xa;&amp; A2A Adapter" vertex="1">
+          <mxGeometry height="1115" width="195" x="1005" y="105" as="geometry" />
         </mxCell>
-        <mxCell id="processor" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;fontSize=14;rounded=1;" value="EventProcessor" vertex="1">
-          <mxGeometry height="1560" width="190" x="2780" y="120" as="geometry" />
+        <mxCell id="remote" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#ede9fe;strokeColor=#6d28d9;fontStyle=1;fontSize=14;rounded=1;" value="Remote A2A&#xa;Agent(s)" vertex="1">
+          <mxGeometry height="1115" width="175" x="1250" y="105" as="geometry" />
         </mxCell>
-        <mxCell id="db" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#f8cecc;strokeColor=#b85450;fontStyle=1;fontSize=14;rounded=1;" value="PostgreSQL / Memory&#xa;ChatHistory / OTel" vertex="1">
-          <mxGeometry height="1560" width="210" x="3030" y="120" as="geometry" />
+        <mxCell id="db" parent="1" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;fillColor=#ffe4e6;strokeColor=#e11d48;fontStyle=1;fontSize=14;rounded=1;" value="Database, History&#xa;&amp; OTel Traces" vertex="1">
+          <mxGeometry height="1115" width="175" x="1455" y="105" as="geometry" />
         </mxCell>
-        <mxCell id="section1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#999999;fontStyle=1;fontSize=14;" value="A. Authenticated WebSocket &amp; Session Context Setup" vertex="1">
-          <mxGeometry height="34" width="460" x="60" y="195" as="geometry" />
-        </mxCell>
-        <mxCell id="section2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#999999;fontStyle=1;fontSize=14;" value="B. Intent Triage (direct_chat / clarify / fast_execute / planned_workflow)" vertex="1">
-          <mxGeometry height="34" width="600" x="60" y="395" as="geometry" />
-        </mxCell>
-        <mxCell id="section3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#999999;fontStyle=1;fontSize=14;" value="C. ADK Dynamic HITL / Plan Approval &amp; Parallel A2A DAG Execution" vertex="1">
-          <mxGeometry height="34" width="580" x="60" y="730" as="geometry" />
-        </mxCell>
-        <mxCell id="section4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#999999;fontStyle=1;fontSize=14;" value="D. Pause / Resume (ADK invocation_id or A2A input-required) &amp; Synthesis" vertex="1">
-          <mxGeometry height="34" width="620" x="60" y="1210" as="geometry" />
-        </mxCell>
-        <mxCell id="m1" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#4C4C4C;endArrow=classic;" value="1. Open /ws/{session_id} + auth frame">
+
+        <mxCell id="m1" edge="1" parent="1" style="strokeColor=#2563eb;" value="1. Connect /ws + auth token">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="135" y="255" as="sourcePoint" />
-            <mxPoint x="400" y="255" as="targetPoint" />
+            <mxPoint x="140" y="245" as="sourcePoint" />
+            <mxPoint x="370" y="245" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="m2" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#1f77b4;endArrow=classic;" value="2. Validate token via get_current_user_from_token -&gt; auth_ok">
+        <mxCell id="m2" edge="1" parent="1" style="strokeColor=#16a34a;" value="2. Verified -> auth_ok">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="400" y="300" as="sourcePoint" />
-            <mxPoint x="135" y="300" as="targetPoint" />
+            <mxPoint x="370" y="290" as="sourcePoint" />
+            <mxPoint x="140" y="290" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="m3" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#d6b656;endArrow=classic;" value="3. Ensure session + build ContextBroker envelope (turns, files, memory)">
+        <mxCell id="m3" edge="1" parent="1" style="strokeColor=#ea580c;" value="3. Load recent turns, uploaded files &amp; memories">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="400" y="350" as="sourcePoint" />
-            <mxPoint x="710" y="350" as="targetPoint" />
+            <mxPoint x="370" y="340" as="sourcePoint" />
+            <mxPoint x="610" y="340" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="m4" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#4C4C4C;endArrow=classic;" value="4. User prompt">
+
+        <mxCell id="m4" edge="1" parent="1" style="strokeColor=#475569;" value="4. Send message">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="135" y="455" as="sourcePoint" />
-            <mxPoint x="400" y="455" as="targetPoint" />
+            <mxPoint x="140" y="455" as="sourcePoint" />
+            <mxPoint x="370" y="455" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="m5" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#82b366;endArrow=classic;" value="5. analyze_and_plan(prompt, catalog, context)">
+        <mxCell id="m5" edge="1" parent="1" style="strokeColor=#ea580c;" value="5. Score intent using Agent Cards">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="400" y="505" as="sourcePoint" />
-            <mxPoint x="1035" y="505" as="targetPoint" />
+            <mxPoint x="370" y="505" as="sourcePoint" />
+            <mxPoint x="610" y="505" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="m6" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#1f77b4;endArrow=classic;" value="6. If direct_chat / clarify -&gt; stream direct_response immediately">
+        <mxCell id="m6" edge="1" parent="1" style="strokeColor=#16a34a;" value="6a. If simple / clarify -> Stream instant reply">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="1035" y="555" as="sourcePoint" />
-            <mxPoint x="135" y="555" as="targetPoint" />
+            <mxPoint x="610" y="560" as="sourcePoint" />
+            <mxPoint x="140" y="560" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="m7" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#d6991d;endArrow=classic;" value="7. If fallback -&gt; run Resumable ADK App (load_memory, get_user_choice, delegate_to_remote_agent)">
+
+        <mxCell id="m7" edge="1" parent="1" style="strokeColor=#ca8a04;" value="6b. Complex / Policy check">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="400" y="610" as="sourcePoint" />
-            <mxPoint x="1345" y="610" as="targetPoint" />
+            <mxPoint x="610" y="680" as="sourcePoint" />
+            <mxPoint x="855" y="680" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="m8" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#d6b656;endArrow=classic;" value="8. Agent-Card policy -&gt; ToolContext.request_confirmation(hint, options) or get_user_choice">
+        <mxCell id="m8" edge="1" parent="1" style="strokeColor=#ca8a04;" value="7. Pause &amp; ask user (confirm, pick choice, or review plan)">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="1345" y="665" as="sourcePoint" />
-            <mxPoint x="1660" y="665" as="targetPoint" />
+            <mxPoint x="855" y="735" as="sourcePoint" />
+            <mxPoint x="140" y="735" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="m9" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#1f77b4;endArrow=classic;" value="9. Emit waiting_for_input (dynamic question + options) / Proposed Plan">
+        <mxCell id="m9" edge="1" parent="1" style="strokeColor=#16a34a;" value="8. User confirms, selects option, or edits plan -> Resume">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="1660" y="790" as="sourcePoint" />
-            <mxPoint x="135" y="790" as="targetPoint" />
+            <mxPoint x="140" y="795" as="sourcePoint" />
+            <mxPoint x="855" y="795" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="m10" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#4C4C4C;endArrow=classic;" value="10. User confirms / picks option / modifies plan">
+
+        <mxCell id="m10" edge="1" parent="1" style="strokeColor=#9333ea;" value="9. Run ready step(s)">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="135" y="845" as="sourcePoint" />
-            <mxPoint x="400" y="845" as="targetPoint" />
+            <mxPoint x="855" y="920" as="sourcePoint" />
+            <mxPoint x="1102" y="920" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="m11" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#9673a6;endArrow=classic;" value="11. Resume ADK invocation_id (FunctionResponse) or run DAG waves (with retries)">
+        <mxCell id="m11" edge="1" parent="1" style="strokeColor=#6d28d9;" value="10. Send A2A call">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="400" y="900" as="sourcePoint" />
-            <mxPoint x="1985" y="900" as="targetPoint" />
+            <mxPoint x="1102" y="970" as="sourcePoint" />
+            <mxPoint x="1337" y="970" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="m12" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#82b366;endArrow=classic;" value="12. Build A2A Message + FileParts + protected tool_context metadata">
+        <mxCell id="m12" edge="1" parent="1" style="strokeColor=#6d28d9;" value="11. Stream events / files">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="1985" y="955" as="sourcePoint" />
-            <mxPoint x="2305" y="955" as="targetPoint" />
+            <mxPoint x="1337" y="1020" as="sourcePoint" />
+            <mxPoint x="1102" y="1020" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="m13" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#d79b00;endArrow=classic;" value="13. send_message(request) via JSON-RPC / HTTP">
+        <mxCell id="m13" edge="1" parent="1" style="strokeColor=#dc2626;dashed=1;" value="12. If remote agent asks question: pause -> user answers -> resume task_id">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="2305" y="1010" as="sourcePoint" />
-            <mxPoint x="2600" y="1010" as="targetPoint" />
+            <mxPoint x="1102" y="1075" as="sourcePoint" />
+            <mxPoint x="140" y="1075" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="m14" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#d79b00;endArrow=classic;" value="14. Stream working / tool / artifacts / input-required / completed">
+        <mxCell id="m14" edge="1" parent="1" style="strokeColor=#16a34a;" value="13. Synthesize clear final answer -> stream to user">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="2600" y="1065" as="sourcePoint" />
-            <mxPoint x="2305" y="1065" as="targetPoint" />
+            <mxPoint x="610" y="1125" as="sourcePoint" />
+            <mxPoint x="140" y="1125" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="m15" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#9673a6;endArrow=classic;" value="15. Process normalized events, suppress echoes, store signed artifacts">
+        <mxCell id="m15" edge="1" parent="1" style="strokeColor=#e11d48;" value="14. Save chat history (auto-titled), memories, artifacts &amp; OTel traces">
           <mxGeometry relative="1" as="geometry">
-            <mxPoint x="2305" y="1120" as="sourcePoint" />
-            <mxPoint x="2875" y="1120" as="targetPoint" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="m16" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#b85450;endArrow=classic;" value="16. Persist invocations, dependencies, events, orchestrator.task/plan">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="2875" y="1170" as="sourcePoint" />
-            <mxPoint x="3135" y="1170" as="targetPoint" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="m17" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#b85450;endArrow=classic;" value="17. If input-required -&gt; pause &amp; ask remote agent's dynamic question(s)">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="400" y="1280" as="sourcePoint" />
-            <mxPoint x="135" y="1280" as="targetPoint" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="m18" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#4C4C4C;endArrow=classic;" value="18. User reply -&gt; resume paused node with same task_id + context_id">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="135" y="1340" as="sourcePoint" />
-            <mxPoint x="1985" y="1340" as="targetPoint" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="m19" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#82b366;endArrow=classic;" value="19. On node failure -&gt; optional recovery replan; on completion -&gt; synthesize_response">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="1035" y="1410" as="sourcePoint" />
-            <mxPoint x="400" y="1410" as="targetPoint" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="m20" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#1f77b4;endArrow=classic;" value="20. Stream final answer + plan_completed + done">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="400" y="1475" as="sourcePoint" />
-            <mxPoint x="135" y="1475" as="targetPoint" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="m21" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#b85450;endArrow=classic;" value="21. Sync ADK memory, chat_messages, auto-title &amp; OTel spans">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="400" y="1535" as="sourcePoint" />
-            <mxPoint x="3135" y="1535" as="targetPoint" />
+            <mxPoint x="370" y="1175" as="sourcePoint" />
+            <mxPoint x="1542" y="1175" as="targetPoint" />
           </mxGeometry>
         </mxCell>
       </root>

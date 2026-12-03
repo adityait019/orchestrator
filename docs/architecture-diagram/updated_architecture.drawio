@@ -1,192 +1,232 @@
 <mxfile host="Electron" agent="Nexus Docs Sync" pages="3">
   <diagram id="current-architecture" name="Current Architecture">
-    <mxGraphModel dx="1908" dy="1004" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1960" pageHeight="1160" math="0" shadow="0">
+    <mxGraphModel dx="1720" dy="1060" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1720" pageHeight="1000" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="title" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontStyle=1;fontSize=24;rounded=1;" value="&lt;div&gt;Nexus — Capability-Driven Multi-Agent Orchestration Platform&lt;/div&gt;&lt;div style=&quot;font-size:16px;font-weight:normal;color:#444444;margin-top:4px;&quot;&gt;System Architecture (Intent Routing · Resumable ADK HITL · Parallel A2A DAG)&lt;/div&gt;" vertex="1">
-          <mxGeometry height="60" width="1200" x="380" y="30" as="geometry" />
+        <mxCell id="title" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontStyle=1;fontSize=24;" value="Nexus — How the Multi-Agent Orchestrator Works&lt;br&gt;Capability-driven A2A orchestration • Intent triage • Dynamic HITL • Parallel execution" vertex="1">
+          <mxGeometry height="58" width="1200" x="260" y="20" as="geometry" />
         </mxCell>
-        <mxCell id="client" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=15;align=center;" value="&lt;font style=&quot;font-size: 16px;&quot;&gt;Clients&lt;/font&gt;&lt;br&gt;&lt;br&gt;&lt;div style=&quot;font-weight: normal; font-size: 13px;&quot;&gt;Web UI / BFF&lt;/div&gt;&lt;div style=&quot;font-weight: normal; font-size: 13px;&quot;&gt;Interactive CLI&lt;/div&gt;&lt;div style=&quot;font-weight: normal; font-size: 13px;&quot;&gt;REST API &amp;amp; WebSocket&lt;/div&gt;&lt;div style=&quot;font-weight: normal; font-size: 13px;&quot;&gt;Admin Panel (/__ctrl__)&lt;/div&gt;" vertex="1">
-          <mxGeometry height="145" width="220" x="60" y="140" as="geometry" />
+
+        <mxCell id="z1" parent="1" style="container=1;rounded=1;dashed=1;fillColor=#f1f5f9;strokeColor=#94a3b8;fontColor=#334155;" value="1. ENTRY, AUTHENTICATION &amp; USER FILES" vertex="1">
+          <mxGeometry height="205" width="1640" x="40" y="95" as="geometry" />
         </mxCell>
-        <mxCell id="fastapi" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=15;align=center;" value="API Gateway (FastAPI)&lt;div style=&quot;font-weight: normal; font-size: 13px; margin-top:8px;&quot;&gt;Token / BFF / Admin Auth&lt;/div&gt;&lt;div style=&quot;font-weight: normal; font-size: 13px;&quot;&gt;/ws/{session_id} &amp;amp; /run/&lt;/div&gt;&lt;div style=&quot;font-weight: normal; font-size: 13px;&quot;&gt;/agents · /upload · /files&lt;/div&gt;&lt;div style=&quot;font-weight: normal; font-size: 13px;&quot;&gt;/api/history · /admin/evaluation&lt;/div&gt;&lt;div style=&quot;font-weight: normal; font-size: 13px;&quot;&gt;/health &amp;amp; /ready probes&lt;/div&gt;" vertex="1">
-          <mxGeometry height="155" width="260" x="410" y="130" as="geometry" />
+        <mxCell id="z2" parent="1" style="container=1;rounded=1;dashed=1;fillColor=#fffbeb;strokeColor=#f59e0b;fontColor=#92400e;" value="2. DECISION BRAIN — CONTEXT, INTENT ROUTING &amp; DYNAMIC HITL" vertex="1">
+          <mxGeometry height="380" width="765" x="40" y="330" as="geometry" />
         </mxCell>
-        <mxCell id="files" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=13;align=left;spacingLeft=12;" value="&lt;b&gt;Scoped File Storage&lt;/b&gt;&lt;br&gt;&lt;br&gt;upload_folder/{tenant}/{user}/{session}/{file_id}&lt;br&gt;Unified FILE_SIGNING_SECRET&lt;br&gt;Signed /files URLs (HMAC-SHA256)&lt;br&gt;Session file retention across turns" vertex="1">
-          <mxGeometry height="155" width="330" x="820" y="130" as="geometry" />
+        <mxCell id="z3" parent="1" style="container=1;rounded=1;dashed=1;fillColor=#faf5ff;strokeColor=#a855f7;fontColor=#6b21a8;" value="3. PARALLEL EXECUTION &amp; A2A PROTOCOL" vertex="1">
+          <mxGeometry height="380" width="785" x="895" y="330" as="geometry" />
         </mxCell>
-        <mxCell id="db" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=13;align=left;spacingLeft=12;" value="&lt;b&gt;Persistence Layer (PostgreSQL)&lt;/b&gt;&lt;br&gt;&lt;br&gt;Agent Registry (agents)&lt;br&gt;Sessions &amp;amp; Workflows (orchestration_sessions)&lt;br&gt;Invocations &amp;amp; DAG Edges (agent_invocations / dependencies)&lt;br&gt;Streaming Traces (agent_events) &amp;amp; Artifacts&lt;br&gt;Chat History (chat_messages) &amp;amp; ADK Session/Memory" vertex="1">
-          <mxGeometry height="180" width="390" x="1460" y="120" as="geometry" />
+        <mxCell id="z4" parent="1" style="container=1;rounded=1;dashed=1;fillColor=#f8fafc;strokeColor=#94a3b8;fontColor=#334155;" value="4. DYNAMIC AGENT DISCOVERY, PERSISTENCE &amp; GUIDE" vertex="1">
+          <mxGeometry height="205" width="1640" x="40" y="740" as="geometry" />
         </mxCell>
-        <mxCell id="ws" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eaf2f8;strokeColor=#6c8ebf;fontSize=13;align=left;spacingLeft=12;" value="&lt;b&gt;WebSocket &amp;amp; Event Layer&lt;/b&gt;&lt;br&gt;&lt;br&gt;WebSocketHandler (auth + turn routing)&lt;br&gt;WSEmitter (waiting_for_input + options/hitl_mode)&lt;br&gt;EventProcessor (ADK HITL + A2A normalization)&lt;br&gt;EventNormalizer (tokens, files, task state)&lt;br&gt;SessionExecutionCoordinator (per-session lock)" vertex="1">
-          <mxGeometry height="180" width="340" x="555" y="385" as="geometry" />
+
+        <mxCell id="client" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#16a34a;fontSize=13;align=left;" value="&lt;b&gt;Users &amp;amp; Client Apps&lt;/b&gt;&lt;br&gt;Web App, Interactive CLI &amp;amp; REST API&lt;br&gt;Admin Dashboard (/__ctrl__)&lt;br&gt;Uploads files &amp;amp; answers questions live" vertex="1">
+          <mxGeometry height="135" width="300" x="75" y="140" as="geometry" />
         </mxCell>
-        <mxCell id="Nexus" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;align=left;spacingLeft=12;" value="&lt;b&gt;Nexus Orchestrator (Resumable ADK App)&lt;/b&gt;&lt;br&gt;&lt;br&gt;ResumabilityConfig (is_resumable=True)&lt;br&gt;Intent Triage (direct_chat / clarify / fast / plan)&lt;br&gt;delegate_to_remote_agent (FunctionTool)&lt;br&gt;get_user_choice &amp;amp; load_memory_tool&lt;br&gt;Response Synthesis &amp;amp; Dynamic Replanning" vertex="1">
-          <mxGeometry height="190" width="340" x="60" y="380" as="geometry" />
+        <mxCell id="gateway" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#2563eb;fontSize=13;align=left;" value="&lt;b&gt;API &amp;amp; WebSocket Gateway&lt;/b&gt;&lt;br&gt;Checks token, BFF secret &amp;amp; admin key&lt;br&gt;Handles real-time chat over /ws&lt;br&gt;Exposes /run, /upload, /files &amp;amp; /history" vertex="1">
+          <mxGeometry height="135" width="350" x="485" y="140" as="geometry" />
         </mxCell>
-        <mxCell id="hitl" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;align=left;spacingLeft=12;" value="&lt;b&gt;Dynamic HITL &amp;amp; Approval Layer&lt;/b&gt;&lt;br&gt;&lt;br&gt;Agent-Card Policy (human_in_loop / skill tags)&lt;br&gt;ToolContext.request_confirmation (dynamic hint)&lt;br&gt;ADK adk_request_confirmation &amp;amp; get_user_choice&lt;br&gt;Plan Approval (approve / modify / question / cancel)&lt;br&gt;A2A input-required multi-turn resume" vertex="1">
-          <mxGeometry height="195" width="340" x="60" y="700" as="geometry" />
+        <mxCell id="files" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fee2e2;strokeColor=#dc2626;fontSize=13;align=left;" value="&lt;b&gt;Scoped File Storage&lt;/b&gt;&lt;br&gt;Isolates files by tenant, user &amp;amp; session&lt;br&gt;Creates temporary HMAC-signed links&lt;br&gt;Keeps uploads available across turns" vertex="1">
+          <mxGeometry height="135" width="335" x="955" y="140" as="geometry" />
         </mxCell>
-        <mxCell id="services" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=13;align=left;spacingLeft=12;" value="&lt;b&gt;Core Orchestration Services&lt;/b&gt;&lt;br&gt;&lt;br&gt;ContextBroker (recent turns, summary, entities, files)&lt;br&gt;PlanningService (intent router, DAG, modify, replan, synth)&lt;br&gt;PlanExecutionService (parallel DAG waves + retries)&lt;br&gt;SessionManager &amp;amp; StateManager (bounded caches)&lt;br&gt;WorkflowService (auto-titling) &amp;amp; ChatHistoryService&lt;br&gt;AgentExecutionService &amp;amp; DatabaseMemoryService" vertex="1">
-          <mxGeometry height="215" width="370" x="1050" y="370" as="geometry" />
+        <mxCell id="otel" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e0f2fe;strokeColor=#0284c7;fontSize=13;align=left;" value="&lt;b&gt;Live Tracing &amp;amp; Health&lt;/b&gt;&lt;br&gt;OpenTelemetry turn &amp;amp; plan spans&lt;br&gt;Exports traces to Jaeger (OTLP)&lt;br&gt;/health &amp;amp; /ready container probes" vertex="1">
+          <mxGeometry height="135" width="275" x="1375" y="140" as="geometry" />
         </mxCell>
-        <mxCell id="registry" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#9AC7BF;strokeColor=#45818e;fontSize=13;align=left;spacingLeft=12;" value="&lt;b&gt;Dynamic Agent Registry&lt;/b&gt;&lt;br&gt;&lt;br&gt;Agent Card Discovery &amp;amp; Hash Diffing&lt;br&gt;agent_sync_loop (shared agent_runtime_lock)&lt;br&gt;health_monitor (heartbeat + /health backoff)&lt;br&gt;Capability &amp;amp; Skill Metadata Extraction&lt;br&gt;Active Agent Catalog Sync" vertex="1">
-          <mxGeometry height="200" width="330" x="1540" y="385" as="geometry" />
+
+        <mxCell id="context" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fef3c7;strokeColor=#d97706;fontSize=13;align=left;" value="&lt;b&gt;Session Context Builder&lt;/b&gt;&lt;br&gt;Gathers recent chat turns &amp;amp; summary&lt;br&gt;Searches user-scoped saved memories&lt;br&gt;Attaches session files inside token limits" vertex="1">
+          <mxGeometry height="135" width="310" x="70" y="380" as="geometry" />
         </mxCell>
-        <mxCell id="shim" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;align=left;spacingLeft=12;" value="&lt;b&gt;Agent Invocation Layer&lt;/b&gt;&lt;br&gt;&lt;br&gt;RemoteServerManager (BaseAgent catalog)&lt;br&gt;delegate_to_remote_agent &amp;amp; PlanExecutionService&lt;br&gt;Protected tool_context metadata isolation&lt;br&gt;task_id / context_id continuation" vertex="1">
-          <mxGeometry height="175" width="330" x="530" y="775" as="geometry" />
+        <mxCell id="planner" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffedd5;strokeColor=#ea580c;fontSize=13;align=left;" value="&lt;b&gt;Intent Router &amp;amp; Planner&lt;/b&gt;&lt;br&gt;Small question -&gt; Instant direct answer&lt;br&gt;Unclear prompt -&gt; Ask to clarify first&lt;br&gt;Complex goal -&gt; Build multi-step DAG plan" vertex="1">
+          <mxGeometry height="135" width="315" x="465" y="380" as="geometry" />
         </mxCell>
-        <mxCell id="a2a" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E1D5E7;strokeColor=#9673A6;fontSize=13;align=left;spacingLeft=12;" value="&lt;b&gt;Pure A2A Runtime&lt;/b&gt;&lt;br&gt;&lt;br&gt;A2AClientManager (card cache)&lt;br&gt;A2AAgentAdapter (stream_message)&lt;br&gt;A2A FilePart conversion&lt;br&gt;ResponseParser (status, artifacts, meta)" vertex="1">
-          <mxGeometry height="175" width="310" x="980" y="775" as="geometry" />
+        <mxCell id="hitl" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fef9c3;strokeColor=#ca8a04;fontSize=13;align=left;" value="&lt;b&gt;Nexus ADK Runtime &amp;amp; Dynamic Human-in-the-Loop (HITL)&lt;/b&gt;&lt;br&gt;Adapts pause/ask behavior from each agent's Agent Card (never domain-hardcoded)&lt;br&gt;Asks dynamic confirmation or option buttons only when risk or ambiguity exists&lt;br&gt;Resumes the exact paused step cleanly after user approves, picks an option, or replies" vertex="1">
+          <mxGeometry height="135" width="710" x="70" y="550" as="geometry" />
         </mxCell>
-        <mxCell id="remote" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E1D5E7;strokeColor=#9673A6;fontSize=13;align=left;spacingLeft=12;" value="&lt;b&gt;Remote A2A Agents (Any Domain)&lt;/b&gt;&lt;br&gt;&lt;br&gt;/.well-known/agent-card.json&lt;br&gt;JSON-RPC / HTTP-JSON transport&lt;br&gt;working / input-required / completed / failed&lt;br&gt;Tool events, artifacts &amp;amp; token usage" vertex="1">
-          <mxGeometry height="175" width="360" x="1460" y="775" as="geometry" />
+
+        <mxCell id="executor" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f3e8ff;strokeColor=#9333ea;fontSize=13;align=left;" value="&lt;b&gt;Parallel Plan Executor&lt;/b&gt;&lt;br&gt;Runs independent steps side-by-side&lt;br&gt;Retries temporary transport failures&lt;br&gt;Builds recovery plan if a step fails" vertex="1">
+          <mxGeometry height="135" width="320" x="935" y="380" as="geometry" />
         </mxCell>
-        <mxCell id="otel" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;align=left;spacingLeft=12;" value="&lt;b&gt;Observability&lt;/b&gt;&lt;br&gt;&lt;br&gt;OpenTelemetry (nexus.turn, plan.execute, a2a.invoke)&lt;br&gt;OTLP HTTP Export (Jaeger)" vertex="1">
-          <mxGeometry height="95" width="370" x="1050" y="635" as="geometry" />
+        <mxCell id="bridge" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f3e8ff;strokeColor=#7e22ce;fontSize=13;align=left;" value="&lt;b&gt;A2A Protocol Adapter&lt;/b&gt;&lt;br&gt;Sends standard A2A messages &amp;amp; files&lt;br&gt;Reuses task_id &amp;amp; context_id on follow-up&lt;br&gt;Strips internal orchestrator metadata" vertex="1">
+          <mxGeometry height="135" width="325" x="1335" y="380" as="geometry" />
         </mxCell>
-        <mxCell id="e1" edge="1" parent="1" source="client" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#6C8EBF;" target="fastapi" value="REST / WS">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="events" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e2e8f0;strokeColor=#475569;fontSize=13;align=left;" value="&lt;b&gt;Stream &amp;amp; Event Normalizer&lt;/b&gt;&lt;br&gt;Forwards tool status, answers &amp;amp; artifacts&lt;br&gt;Filters noisy echo messages from agents&lt;br&gt;Detects A2A input-required pauses" vertex="1">
+          <mxGeometry height="135" width="320" x="935" y="550" as="geometry" />
         </mxCell>
-        <mxCell id="e14" edge="1" parent="1" source="fastapi" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#b85450;" target="files" value="uploads + signed URLs">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="remote" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ede9fe;strokeColor=#6d28d9;fontSize=13;align=left;" value="&lt;b&gt;Remote A2A Agents (Any Domain)&lt;/b&gt;&lt;br&gt;Independent external specialist agents&lt;br&gt;Expose skills via /.well-known/agent-card.json&lt;br&gt;Return answers, files, or follow-up questions" vertex="1">
+          <mxGeometry height="135" width="325" x="1335" y="550" as="geometry" />
         </mxCell>
-        <mxCell id="e13" edge="1" parent="1" source="files" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#b85450;" target="db" value="artifact rows">
-          <mxGeometry relative="1" as="geometry" />
+
+        <mxCell id="legend" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#64748b;fontSize=13;align=left;" value="&lt;b&gt;Color Guide&lt;/b&gt;&lt;br&gt;Green / Blue: User entry, auth &amp;amp; streaming&lt;br&gt;Yellow / Gold: Smart routing &amp;amp; HITL pauses&lt;br&gt;Purple: Parallel A2A agent execution&lt;br&gt;Teal / Rose: Agent discovery &amp;amp; database" vertex="1">
+          <mxGeometry height="135" width="335" x="70" y="785" as="geometry" />
         </mxCell>
-        <mxCell id="e2" edge="1" parent="1" source="fastapi" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#6c8ebf;" target="ws" value="streaming turns">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="db" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe4e6;strokeColor=#e11d48;fontSize=13;align=left;" value="&lt;b&gt;PostgreSQL Database (State, History &amp;amp; Memory)&lt;/b&gt;&lt;br&gt;Durable sessions, active plans, child invocations &amp;amp; trace events&lt;br&gt;Unified chat history (auto-titled) &amp;amp; user-scoped memory search&lt;br&gt;Agent registry table &amp;amp; uploaded/generated artifact records" vertex="1">
+          <mxGeometry height="135" width="635" x="455" y="785" as="geometry" />
         </mxCell>
-        <mxCell id="e3" edge="1" parent="1" source="ws" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#6c8ebf;" target="services" value="intent, context &amp;amp; plans">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="registry" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ccfbf1;strokeColor=#0d9488;fontSize=13;align=left;" value="&lt;b&gt;Dynamic Agent Registry &amp;amp; Health&lt;/b&gt;&lt;br&gt;Fetches Agent Cards &amp;amp; syncs new agents live&lt;br&gt;Polls /health &amp;amp; pauses unhealthy agents&lt;br&gt;Feeds live skills to Planner &amp;amp; Runtime" vertex="1">
+          <mxGeometry height="135" width="450" x="1210" y="785" as="geometry" />
         </mxCell>
-        <mxCell id="e4" edge="1" parent="1" source="ws" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#d79b00;" target="Nexus" value="run / resume invocation">
-          <mxGeometry relative="1" as="geometry" />
+
+        <mxCell id="a1" edge="1" parent="1" source="client" style="strokeColor=#2563eb;exitSide=right;entrySide=left;" target="gateway" value="1. Prompt / Reply" />
+        <mxCell id="a2" edge="1" parent="1" source="gateway" style="strokeColor=#dc2626;exitSide=right;entrySide=left;" target="files" value="2. Uploads &amp; Links" />
+        <mxCell id="a3" edge="1" parent="1" source="gateway" style="strokeColor=#0284c7;dashed=1;exitSide=bottom;entrySide=top;" target="context" value="3. Load context">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="660" y="305" />
+              <mxPoint x="245" y="305" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e5" edge="1" parent="1" source="Nexus" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#d6b656;" target="hitl" value="request_confirmation / user_choice">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e6" edge="1" parent="1" source="hitl" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#9673a6;" target="shim" value="confirmed / resumed">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e7" edge="1" parent="1" source="services" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#9673a6;" target="shim" value="parallel DAG nodes">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e8" edge="1" parent="1" source="shim" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#9673A6;" target="a2a" value="stream_message()">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e9" edge="1" parent="1" source="a2a" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#9673A6;" target="remote" value="A2A Request">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e10" edge="1" parent="1" source="registry" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#d79b00;" target="remote" value="card + /health">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e11" edge="1" parent="1" source="registry" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#b85450;" target="db" value="registry state">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e12" edge="1" parent="1" source="services" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#b85450;" target="db" value="state + traces + chat + memory">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="otel_edge" edge="1" parent="1" source="services" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#6c8ebf;dashed=1;" target="otel" value="trace spans">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
+        <mxCell id="a4" edge="1" parent="1" source="context" style="strokeColor=#ea580c;exitSide=right;entrySide=left;" target="planner" value="4. Triage" />
+        <mxCell id="a5" edge="1" parent="1" source="planner" style="strokeColor=#ca8a04;exitSide=bottom;entrySide=top;" target="hitl" value="5a. Pause / Confirm?" />
+        <mxCell id="a6" edge="1" parent="1" source="planner" style="strokeColor=#9333ea;exitSide=right;entrySide=left;" target="executor" value="5b. Run Plan" />
+        <mxCell id="a7" edge="1" parent="1" source="executor" style="strokeColor=#7e22ce;exitSide=right;entrySide=left;" target="bridge" value="6. A2A Call" />
+        <mxCell id="a8" edge="1" parent="1" source="bridge" style="strokeColor=#6d28d9;exitSide=bottom;entrySide=top;" target="remote" value="7. Send" />
+        <mxCell id="a9" edge="1" parent="1" source="remote" style="strokeColor=#475569;exitSide=left;entrySide=right;" target="events" value="8. Stream" />
+        <mxCell id="a10" edge="1" parent="1" source="events" style="strokeColor=#ca8a04;exitSide=left;entrySide=right;" target="hitl" value="9. Question / Answer" />
+        <mxCell id="a11" edge="1" parent="1" source="registry" style="strokeColor=#0d9488;exitSide=top;entrySide=bottom;" target="remote" value="Discover Card + /health" />
+        <mxCell id="a12" edge="1" parent="1" source="events" style="strokeColor=#e11d48;dashed=1;exitSide=bottom;entrySide=top;" target="db" value="Save traces &amp; state" />
+        <mxCell id="a13" edge="1" parent="1" source="db" style="strokeColor=#0d9488;exitSide=right;entrySide=left;" target="registry" value="Sync catalog" />
+        <mxCell id="a14" edge="1" parent="1" source="files" style="strokeColor=#0284c7;dashed=1;exitSide=right;entrySide=left;" target="otel" value="OTLP spans" />
       </root>
     </mxGraphModel>
   </diagram>
+
   <diagram id="a2a-hitl-lifecycle" name="A2A HITL Lifecycle">
-    <mxGraphModel dx="1990" dy="837" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1800" pageHeight="1100" math="0" shadow="0">
+    <mxGraphModel dx="1720" dy="1020" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1720" pageHeight="960" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="ltitle" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontStyle=1;fontSize=24;" value="Nexus Request Lifecycle — Intent Triage, Dynamic ADK HITL &amp; A2A Continuation" vertex="1">
-          <mxGeometry height="50" width="1300" x="250" y="30" as="geometry" />
+        <mxCell id="ltitle" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontStyle=1;fontSize=24;" value="Nexus Request Lifecycle — From User Prompt to Final Answer&lt;br&gt;Fast path for simple chat • Dynamic Human-in-the-Loop pauses • Parallel A2A execution" vertex="1">
+          <mxGeometry height="58" width="1200" x="260" y="20" as="geometry" />
         </mxCell>
-        <mxCell id="l1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=14;" value="1. User prompt&lt;br&gt;&lt;br&gt;WebSocket authenticates token &amp;amp; builds ContextBroker envelope." vertex="1">
-          <mxGeometry height="120" width="270" x="70" y="140" as="geometry" />
+
+        <mxCell id="lz1" parent="1" style="container=1;rounded=1;dashed=1;fillColor=#f0fdf4;strokeColor=#86efac;fontColor=#166534;" value="FAST TRACK &amp; DYNAMIC CONFIRMATION" vertex="1">
+          <mxGeometry height="285" width="845" x="835" y="95" as="geometry" />
         </mxCell>
-        <mxCell id="l2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;fontSize=14;" value="2. Intent Triage&lt;br&gt;&lt;br&gt;direct_chat / clarify reply immediately; fast_execute runs low-risk single lookup." vertex="1">
-          <mxGeometry height="120" width="300" x="450" y="140" as="geometry" />
+        <mxCell id="lz2" parent="1" style="container=1;rounded=1;dashed=1;fillColor=#faf5ff;strokeColor=#d8b4fe;fontColor=#6b21a8;" value="MULTI-AGENT EXECUTION, PAUSES &amp; RECOVERY" vertex="1">
+          <mxGeometry height="430" width="1640" x="40" y="425" as="geometry" />
         </mxCell>
-        <mxCell id="l3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;fontSize=14;" value="3. Dynamic ADK HITL&lt;br&gt;&lt;br&gt;delegate_to_remote_agent / get_user_choice / DAG Plan emits dynamic question + options." vertex="1">
-          <mxGeometry height="130" width="330" x="860" y="140" as="geometry" />
+
+        <mxCell id="s1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#16a34a;fontSize=13;align=left;" value="&lt;b&gt;1. User Sends Prompt&lt;/b&gt;&lt;br&gt;WebSocket checks user token.&lt;br&gt;Loads recent chat, memories &amp;amp; uploaded files." vertex="1">
+          <mxGeometry height="125" width="320" x="55" y="160" as="geometry" />
         </mxCell>
-        <mxCell id="l4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;fontSize=14;" value="4. Natural Reply &amp;amp; Resume&lt;br&gt;&lt;br&gt;User confirms, picks option, or modifies; ADK resumes invocation_id or updates DAG plan." vertex="1">
-          <mxGeometry height="130" width="340" x="1300" y="140" as="geometry" />
+        <mxCell id="s2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffedd5;strokeColor=#ea580c;fontSize=13;align=left;" value="&lt;b&gt;2. Intent Triage&lt;/b&gt;&lt;br&gt;Checks active Agent Cards and scores complexity:&lt;br&gt;Small Q, Ambiguous, Needs Confirm, or Multi-Step?" vertex="1">
+          <mxGeometry height="125" width="340" x="445" y="160" as="geometry" />
         </mxCell>
-        <mxCell id="l5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;fontSize=14;" value="5. Invocation &amp;amp; DAG Execution&lt;br&gt;&lt;br&gt;Parallel DAG waves + retries; injects protected tool_context metadata." vertex="1">
-          <mxGeometry height="130" width="340" x="1300" y="385" as="geometry" />
+
+        <mxCell id="fast" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#16a34a;fontSize=13;align=left;" value="&lt;b&gt;Track A: Simple / Clarify Question&lt;/b&gt;&lt;br&gt;Replies directly or asks 1 clarifying question.&lt;br&gt;No heavy planning or agent calls needed." vertex="1">
+          <mxGeometry height="110" width="360" x="870" y="130" as="geometry" />
         </mxCell>
-        <mxCell id="l6" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=14;" value="6. A2AAgentAdapter&lt;br&gt;&lt;br&gt;First call: no task_id/context_id.&lt;br&gt;Continuation: reuses both IDs." vertex="1">
-          <mxGeometry height="140" width="320" x="875" y="385" as="geometry" />
+        <mxCell id="fast_done" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#475569;fontSize=13;align=left;" value="&lt;b&gt;Done Immediately&lt;/b&gt;&lt;br&gt;Streams answer live &amp;amp; saves chat turn." vertex="1">
+          <mxGeometry height="110" width="320" x="1325" y="130" as="geometry" />
         </mxCell>
-        <mxCell id="l7" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;fontSize=14;" value="7. Remote A2A Agent&lt;br&gt;&lt;br&gt;Streams tool events, text, files, token usage &amp;amp; A2A state." vertex="1">
-          <mxGeometry height="140" width="310" x="455" y="385" as="geometry" />
+
+        <mxCell id="hitl_ask" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fef9c3;strokeColor=#ca8a04;fontSize=13;align=left;" value="&lt;b&gt;Track B: Plan / Dynamic HITL Pause&lt;/b&gt;&lt;br&gt;Asks user to confirm, pick an agent option,&lt;br&gt;or approve / edit the proposed multi-step plan." vertex="1">
+          <mxGeometry height="110" width="360" x="870" y="255" as="geometry" />
         </mxCell>
-        <mxCell id="l8" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eaf2f8;strokeColor=#6c8ebf;fontStyle=1;fontSize=14;" value="8. EventProcessor&lt;br&gt;&lt;br&gt;Suppresses echoes, stores artifacts, emits WS updates &amp;amp; trace events." vertex="1">
-          <mxGeometry height="150" width="300" x="75" y="385" as="geometry" />
+        <mxCell id="hitl_reply" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fef9c3;strokeColor=#ca8a04;fontSize=13;align=left;" value="&lt;b&gt;User Replies Naturally&lt;/b&gt;&lt;br&gt;Approves, picks choice, tweaks plan, or cancels.&lt;br&gt;Resumes exact ADK runtime task or updates DAG." vertex="1">
+          <mxGeometry height="110" width="320" x="1325" y="255" as="geometry" />
         </mxCell>
-        <mxCell id="l9" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontStyle=1;fontSize=14;" value="9. A2A input-required&lt;br&gt;&lt;br&gt;Persists orchestrator.task + question/options and pauses cleanly." vertex="1">
-          <mxGeometry height="145" width="340" x="75" y="660" as="geometry" />
+
+        <mxCell id="exec" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f3e8ff;strokeColor=#9333ea;fontSize=13;align=left;" value="&lt;b&gt;3. Parallel Execution Engine&lt;/b&gt;&lt;br&gt;Runs independent plan steps in parallel waves.&lt;br&gt;Retries temporary connection drops safely." vertex="1">
+          <mxGeometry height="130" width="350" x="75" y="475" as="geometry" />
         </mxCell>
-        <mxCell id="l10" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=14;" value="10. User Follow-Up / Cancel&lt;br&gt;&lt;br&gt;User answers question or cancels cleanly to switch topics." vertex="1">
-          <mxGeometry height="145" width="310" x="530" y="660" as="geometry" />
+        <mxCell id="call_a2a" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ede9fe;strokeColor=#6d28d9;fontSize=13;align=left;" value="&lt;b&gt;4. Call Remote A2A Agent&lt;/b&gt;&lt;br&gt;First call starts clean; follow-ups reuse&lt;br&gt;saved task_id &amp;amp; context_id." vertex="1">
+          <mxGeometry height="130" width="340" x="500" y="475" as="geometry" />
         </mxCell>
-        <mxCell id="l11" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;fontSize=14;" value="11. Resume / Replan&lt;br&gt;&lt;br&gt;Resumes paused node with task_id/context_id, or proposes recovery plan on failure." vertex="1">
-          <mxGeometry height="145" width="350" x="945" y="660" as="geometry" />
+        <mxCell id="stream" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#2563eb;fontSize=13;align=left;" value="&lt;b&gt;5. Stream Events &amp;amp; Files&lt;/b&gt;&lt;br&gt;Filters noisy echoes, stores signed artifacts,&lt;br&gt;and sends live tool progress to the user." vertex="1">
+          <mxGeometry height="130" width="350" x="915" y="475" as="geometry" />
         </mxCell>
-        <mxCell id="l12" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontStyle=1;fontSize=14;" value="12. Synthesis &amp;amp; Persistence&lt;br&gt;&lt;br&gt;Synthesizes natural final answer; syncs ADK memory, chat_messages &amp;amp; OTel spans." vertex="1">
-          <mxGeometry height="145" width="340" x="1380" y="660" as="geometry" />
+        <mxCell id="final" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#16a34a;fontSize=13;align=left;" value="&lt;b&gt;6. Natural Final Answer&lt;/b&gt;&lt;br&gt;Combines outputs clearly into 1 cohesive answer.&lt;br&gt;Saves history, long-term memory &amp;amp; OTel trace." vertex="1">
+          <mxGeometry height="130" width="315" x="1335" y="475" as="geometry" />
         </mxCell>
-        <mxCell id="le1" edge="1" parent="1" source="l1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;" target="l2" value="" />
-        <mxCell id="le2" edge="1" parent="1" source="l2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;" target="l3" value="HITL / plan?" />
-        <mxCell id="le3" edge="1" parent="1" source="l3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;" target="l4" value="reply" />
-        <mxCell id="le4" edge="1" parent="1" source="l4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#9673a6;" target="l5" value="confirmed" />
-        <mxCell id="le5" edge="1" parent="1" source="l5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#82b366;" target="l6" value="A2A Message" />
-        <mxCell id="le6" edge="1" parent="1" source="l6" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#d79b00;" target="l7" value="send_message" />
-        <mxCell id="le7" edge="1" parent="1" source="l7" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#6c8ebf;" target="l8" value="stream events" />
-        <mxCell id="le8" edge="1" parent="1" source="l8" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#b85450;" target="l9" value="input-required" />
-        <mxCell id="le9" edge="1" parent="1" source="l9" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;" target="l10" value="next turn" />
-        <mxCell id="le10" edge="1" parent="1" source="l10" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#d6b656;" target="l11" value="resume" />
-        <mxCell id="le11" edge="1" parent="1" source="l11" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#82b366;" target="l12" value="completed" />
+
+        <mxCell id="a2a_pause" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fee2e2;strokeColor=#dc2626;fontSize=13;align=left;" value="&lt;b&gt;Remote Agent Needs Info? (input-required)&lt;/b&gt;&lt;br&gt;Pauses that specific step, shows the agent's dynamic question to the user, and resumes the exact task_id when answered (or cancels cleanly on topic switch)." vertex="1">
+          <mxGeometry height="135" width="600" x="260" y="695" as="geometry" />
+        </mxCell>
+        <mxCell id="replan" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fef3c7;strokeColor=#d97706;fontSize=13;align=left;" value="&lt;b&gt;Did a Step Fail? (Recovery Replan)&lt;/b&gt;&lt;br&gt;Automatically proposes an alternative recovery plan using remaining healthy agents so the user gets a helpful way forward." vertex="1">
+          <mxGeometry height="135" width="590" x="975" y="695" as="geometry" />
+        </mxCell>
+
+        <mxCell id="legend_l" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#94a3b8;fontSize=13;align=center;" value="&lt;b&gt;How to Read:&lt;/b&gt;   Green = Instant Reply / Finish   •   Gold = Human Approval or Follow-Up   •   Purple = Parallel A2A Work   •   Red = Remote Agent Pause" vertex="1">
+          <mxGeometry height="52" width="1640" x="40" y="885" as="geometry" />
+        </mxCell>
+
+        <mxCell id="le1" edge="1" parent="1" source="s1" style="strokeColor=#475569;exitSide=right;entrySide=left;" target="s2" value="" />
+        <mxCell id="le2" edge="1" parent="1" source="s2" style="strokeColor=#16a34a;exitSide=right;entrySide=left;" target="fast" value="Simple?" />
+        <mxCell id="le3" edge="1" parent="1" source="fast" style="strokeColor=#475569;exitSide=right;entrySide=left;" target="fast_done" value="" />
+        <mxCell id="le4" edge="1" parent="1" source="s2" style="strokeColor=#ca8a04;exitSide=right;entrySide=left;" target="hitl_ask" value="Ask / Plan?" />
+        <mxCell id="le5" edge="1" parent="1" source="hitl_ask" style="strokeColor=#ca8a04;exitSide=right;entrySide=left;" target="hitl_reply" value="Wait" />
+        <mxCell id="le6" edge="1" parent="1" source="s2" style="strokeColor=#9333ea;exitSide=bottom;entrySide=top;" target="exec" value="Track C: Direct single step" />
+        <mxCell id="le7" edge="1" parent="1" source="hitl_reply" style="strokeColor=#9333ea;exitSide=bottom;entrySide=top;" target="exec" value="Approved">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1485" y="395" />
+              <mxPoint x="250" y="395" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="le8" edge="1" parent="1" source="exec" style="strokeColor=#6d28d9;exitSide=right;entrySide=left;" target="call_a2a" value="" />
+        <mxCell id="le9" edge="1" parent="1" source="call_a2a" style="strokeColor=#2563eb;exitSide=right;entrySide=left;" target="stream" value="" />
+        <mxCell id="le10" edge="1" parent="1" source="stream" style="strokeColor=#16a34a;exitSide=right;entrySide=left;" target="final" value="All done" />
+        <mxCell id="le11" edge="1" parent="1" source="stream" style="strokeColor=#dc2626;exitSide=bottom;entrySide=top;" target="a2a_pause" value="Needs user reply">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1090" y="645" />
+              <mxPoint x="760" y="645" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="le12" edge="1" parent="1" source="a2a_pause" style="strokeColor=#dc2626;dashed=1;exitSide=top;entrySide=bottom;" target="call_a2a" value="Resume same task_id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="560" y="645" />
+              <mxPoint x="670" y="645" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="le13" edge="1" parent="1" source="stream" style="strokeColor=#d97706;exitSide=bottom;entrySide=top;" target="replan" value="Error" />
+        <mxCell id="le14" edge="1" parent="1" source="replan" style="strokeColor=#16a34a;dashed=1;exitSide=right;entrySide=bottom;" target="final" value="Recover / Summarize" />
       </root>
     </mxGraphModel>
   </diagram>
+
   <diagram id="state-data-model" name="State And Data Model">
-    <mxGraphModel dx="2362" dy="1004" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1850" pageHeight="1100" math="0" shadow="0">
+    <mxGraphModel dx="1720" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1720" pageHeight="960" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="stitle" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontStyle=1;fontSize=24;" value="State And Data Model" vertex="1">
-          <mxGeometry height="50" width="800" x="501" y="45" as="geometry" />
+        <mxCell id="stitle" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontStyle=1;fontSize=24;" value="Nexus State &amp; Persistence Model&lt;br&gt;Fast in-memory state for active turns • Durable PostgreSQL records across restarts" vertex="1">
+          <mxGeometry height="58" width="1200" x="260" y="25" as="geometry" />
         </mxCell>
-        <mxCell id="s1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;align=left;spacingLeft=12;" value="&lt;b&gt;ADK Session State&lt;/b&gt;&lt;br&gt;&lt;br&gt;orchestrator.task (owner, state, task_id, context_id, question)&lt;br&gt;orchestrator.plan (DAG nodes, status, replan_count, tool_context)&lt;br&gt;orchestrator.memory.pending_adk_hitl (invocation_id, call_id, options)&lt;br&gt;orchestrator.memory.session_files &amp;amp; rolling_summary&lt;br&gt;session.last_upload" vertex="1">
-          <mxGeometry height="290" width="370" x="50" y="250" as="geometry" />
+        <mxCell id="s1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#2563eb;fontSize=13;align=left;" value="&lt;b&gt;Active Conversation State (ADK Session)&lt;/b&gt;&lt;br&gt;orchestrator.task (active agent, task_id, context_id, question)&lt;br&gt;orchestrator.plan (DAG nodes, status, replan count)&lt;br&gt;orchestrator.memory (pending HITL choice, session files, summary)" vertex="1">
+          <mxGeometry height="175" width="520" x="80" y="135" as="geometry" />
         </mxCell>
-        <mxCell id="s2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;align=left;spacingLeft=12;" value="&lt;b&gt;Bounded Runtime Caches&lt;/b&gt;&lt;br&gt;&lt;br&gt;SessionManager.active_sessions (LRU)&lt;br&gt;StateManager remote cache (LRU)&lt;br&gt;SessionExecutionCoordinator._locks (LRU)&lt;br&gt;InvocationContext.runtimes &amp;amp; AgentRuntime&lt;br&gt;In-memory one-shot tool_context" vertex="1">
-          <mxGeometry height="260" width="340" x="550" y="540" as="geometry" />
+        <mxCell id="s7" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#16a34a;fontSize=13;align=left;" value="&lt;b&gt;What Gets Resumed After a Pause&lt;/b&gt;&lt;br&gt;ADK Pause: invocation_id + confirmation/choice options&lt;br&gt;Plan Pause: exact DAG step waiting for approval or modification&lt;br&gt;A2A Pause: remote task_id + context_id + pending question" vertex="1">
+          <mxGeometry height="175" width="480" x="660" y="135" as="geometry" />
         </mxCell>
-        <mxCell id="s3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=13;align=left;spacingLeft=12;" value="&lt;b&gt;Workflow Trace Tables&lt;/b&gt;&lt;br&gt;&lt;br&gt;orchestration_sessions (auto-titled)&lt;br&gt;agent_invocations (plan_id, task_node_id, parent)&lt;br&gt;agent_dependencies (DAG edges)&lt;br&gt;agent_events (trace_id, turn_id, payload)" vertex="1">
-          <mxGeometry height="260" width="360" x="1080" y="680" as="geometry" />
+        <mxCell id="s2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fef9c3;strokeColor=#ca8a04;fontSize=13;align=left;" value="&lt;b&gt;Bounded Runtime Caches (In-Memory)&lt;/b&gt;&lt;br&gt;LRU session, state &amp;amp; per-conversation locks&lt;br&gt;Temporary execution buffers during active turn&lt;br&gt;Protected one-shot tool context metadata" vertex="1">
+          <mxGeometry height="175" width="440" x="1200" y="135" as="geometry" />
         </mxCell>
-        <mxCell id="s4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;align=left;spacingLeft=12;" value="&lt;b&gt;Agent Registry Tables&lt;/b&gt;&lt;br&gt;&lt;br&gt;agents (agent_id, name, host, port)&lt;br&gt;is_active / is_healthy / failure_count&lt;br&gt;agent_card JSONB + agent_card_hash&lt;br&gt;Synced via agent_runtime_lock" vertex="1">
-          <mxGeometry height="250" width="330" x="1000" y="250" as="geometry" />
+        <mxCell id="s4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f3e8ff;strokeColor=#9333ea;fontSize=13;align=left;" value="&lt;b&gt;Agent Registry Table (agents)&lt;/b&gt;&lt;br&gt;Agent host, port, active &amp;amp; healthy flags&lt;br&gt;Full Agent Card JSON + change-detection hash&lt;br&gt;Failure counters for automatic /health backoff" vertex="1">
+          <mxGeometry height="185" width="480" x="80" y="420" as="geometry" />
         </mxCell>
-        <mxCell id="s5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=13;align=left;spacingLeft=12;" value="&lt;b&gt;Artifact &amp;amp; File Model&lt;/b&gt;&lt;br&gt;&lt;br&gt;artifacts (tenant_id, user_id, session_id, invocation_id)&lt;br&gt;file_id, filename, path, signed url&lt;br&gt;Unified FILE_SIGNING_SECRET" vertex="1">
-          <mxGeometry height="250" width="360" x="1410" y="250" as="geometry" />
+        <mxCell id="s3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f1f5f9;strokeColor=#475569;fontSize=13;align=left;" value="&lt;b&gt;Execution &amp;amp; Audit Tables&lt;/b&gt;&lt;br&gt;orchestration_sessions (auto-titled conversations)&lt;br&gt;agent_invocations (step status, latency, tokens)&lt;br&gt;agent_dependencies (DAG links) &amp;amp; agent_events (traces)" vertex="1">
+          <mxGeometry height="185" width="500" x="620" y="420" as="geometry" />
         </mxCell>
-        <mxCell id="s6" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=13;align=left;spacingLeft=12;" value="&lt;b&gt;Chat &amp;amp; ADK Memory Tables&lt;/b&gt;&lt;br&gt;&lt;br&gt;chat_messages (unified plan + direct turns)&lt;br&gt;ADK sessions &amp;amp; events&lt;br&gt;adk_memory_entries (user-scoped search)" vertex="1">
-          <mxGeometry height="250" width="350" x="110" y="710" as="geometry" />
+        <mxCell id="s5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fee2e2;strokeColor=#dc2626;fontSize=13;align=left;" value="&lt;b&gt;Artifacts &amp;amp; File Ownership (artifacts)&lt;/b&gt;&lt;br&gt;Scoped by tenant_id, user_id, session_id &amp;amp; invocation_id&lt;br&gt;Stores filename, disk path &amp;amp; signed download metadata&lt;br&gt;Verified via unified FILE_SIGNING_SECRET" vertex="1">
+          <mxGeometry height="185" width="460" x="1180" y="420" as="geometry" />
         </mxCell>
-        <mxCell id="s7" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;align=left;spacingLeft=12;" value="&lt;b&gt;Resumability Source of Truth&lt;/b&gt;&lt;br&gt;&lt;br&gt;ADK App: invocation_id + pending_adk_hitl&lt;br&gt;DAG Plan: orchestrator.plan nodes&lt;br&gt;A2A Task: orchestrator.task (task_id, context_id)" vertex="1">
-          <mxGeometry height="210" width="360" x="540" y="130" as="geometry" />
+        <mxCell id="s6" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe4e6;strokeColor=#e11d48;fontSize=13;align=left;" value="&lt;b&gt;Unified Chat History &amp;amp; Long-Term Memory (chat_messages / adk_memory_entries)&lt;/b&gt;&lt;br&gt;Stores both direct quick answers and planned multi-agent responses in one timeline&lt;br&gt;Indexes user-scoped memories with PostgreSQL / SQLite search for future conversations" vertex="1">
+          <mxGeometry height="145" width="1560" x="80" y="700" as="geometry" />
         </mxCell>
-        <mxCell id="se1" edge="1" parent="1" source="s1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#6c8ebf;" target="s2" value="StateManager" />
-        <mxCell id="se2" edge="1" parent="1" source="s2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#666666;" target="s3" value="invocation updates" />
-        <mxCell id="se3" edge="1" parent="1" source="s4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#9673a6;" target="s2" value="active + healthy agents" />
-        <mxCell id="se4" edge="1" parent="1" source="s5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#b85450;" target="s3" value="artifact ownership" />
-        <mxCell id="se5" edge="1" parent="1" source="s6" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#b85450;" target="s1" value="recent turns + memory" />
-        <mxCell id="se6" edge="1" parent="1" source="s1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#82b366;" target="s7" value="pause / resume state" />
+        <mxCell id="se1" edge="1" parent="1" source="s1" style="strokeColor=#16a34a;exitSide=right;entrySide=left;" target="s7" value="Pauses" />
+        <mxCell id="se2" edge="1" parent="1" source="s7" style="strokeColor=#ca8a04;exitSide=right;entrySide=left;" target="s2" value="Active lock" />
+        <mxCell id="se3" edge="1" parent="1" source="s4" style="strokeColor=#9333ea;exitSide=right;entrySide=left;" target="s3" value="Health &amp; stats" />
+        <mxCell id="se4" edge="1" parent="1" source="s3" style="strokeColor=#dc2626;exitSide=right;entrySide=left;" target="s5" value="Outputs" />
+        <mxCell id="se5" edge="1" parent="1" source="s2" style="strokeColor=#475569;exitSide=bottom;entrySide=top;" target="s3" value="Persists" />
+        <mxCell id="se6" edge="1" parent="1" source="s3" style="strokeColor=#e11d48;exitSide=bottom;entrySide=top;" target="s6" value="Syncs turns &amp; memory" />
       </root>
     </mxGraphModel>
   </diagram>
