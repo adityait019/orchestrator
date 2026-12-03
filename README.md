@@ -281,7 +281,7 @@ You: /list
 📡 Active Agents:
 • OrderAgent (192.168.1.10:10100)
 • InventoryAgent (192.168.1.10:10101)
-You: Create a new order record for customer ID CUST-90412 with 2 units of item SKU-1001 priced at $25.00 each
+You: Create a new order record for customer ID CUST-90412 with 2 units of item SKU-1001 priced at $25.00 each  
 
 Nexus:
 

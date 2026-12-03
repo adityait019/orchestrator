@@ -51,6 +51,13 @@ class A2AAgentAdapter:
         extra_genai_parts: list[genai_types.Part] | None = None,
         request_metadata: dict | None = None,
     ) -> AsyncGenerator[A2AAdapterEvent, None]:
+        """Send an A2A request with optional non-LLM runtime metadata.
+
+        ``request_metadata`` is deliberately kept separate from the text
+        parts. Remote agents must treat it as protected tool/runtime context:
+        do not inject it into an LLM prompt, status message, or log line.
+        Individual tools may read only the fields they are authorized to use.
+        """
 
         client = await self.client_manager.get_client(self.agent_card_url)
 
@@ -106,11 +113,11 @@ class A2AAgentAdapter:
         )
 
         logger.info(
-            "[A2A SEND] agent=%s task_id=%s context_id=%s text_preview=%s",
+            "[A2A SEND] agent=%s task_id=%s context_id=%s text_length=%s",
             self.agent_name,
             task_id,
             context_id,
-            message[:250],
+            len(message or ""),
         )
 
         async for raw_event in client.send_message(

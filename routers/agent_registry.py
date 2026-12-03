@@ -13,6 +13,7 @@ from services.agent_loader import build_single_agent, fetch_active_agent_rows
 import logging
 from services.agent_runtime import agent_runtime_lock as agent_lock
 from utils.compute_card_hash import compute_agent_card_hash
+from auth.deps import verify_admin_token
 # logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
@@ -44,11 +45,6 @@ async def get_db():
     async with AsyncSessionLocal() as session:
         yield session
 
-async def verify_admin_token(x_admin_token:str = Header(...)):
-    MASTER_TOKEN = os.getenv("SECRET_KEY", "super-secret")
-
-    if x_admin_token != MASTER_TOKEN:
-        raise HTTPException(status_code=403,detail="Unauthorized")
 
 
 

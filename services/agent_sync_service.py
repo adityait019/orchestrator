@@ -8,7 +8,7 @@ from services.agent_loader import fetch_active_agent_rows, build_agents_for_rows
 
 logger = logging.getLogger(__name__)
 
-agent_lock = asyncio.Lock()
+from services.agent_runtime import agent_runtime_lock as agent_lock
 
 
 async def agent_sync_loop(session_manager: Any, interval: int = 10):

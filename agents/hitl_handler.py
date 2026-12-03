@@ -179,9 +179,9 @@ async def hitl_after_model_callback(callback_context, llm_response):
     ctx.state["pending_transfer"] = args
 
     logger.info(
-        "[HITL PENDING TRANSFER] target=%s remote_message=%s",
+        "[HITL PENDING TRANSFER] target=%s remote_message_length=%s",
         target_agent,
-        str(args.get("_remote_message", ""))[:250],
+        len(str(args.get("_remote_message", ""))),
     )
 
     return LlmResponse(
@@ -232,9 +232,9 @@ async def hitl_before_model_callback(callback_context, llm_request):
             ctx.state["pending_transfer"] = None
 
             logger.info(
-                "[HITL APPROVED] target=%s remote_message=%s",
+                "[HITL APPROVED] target=%s remote_message_length=%s",
                 target_agent,
-                str(args.get("_remote_message", ""))[:250],
+                len(str(args.get("_remote_message", ""))),
             )
 
             return LlmResponse(
@@ -285,11 +285,11 @@ async def hitl_before_model_callback(callback_context, llm_request):
         }
 
         logger.info(
-            "[A2A CONTINUATION TRANSFER] target=%s task_id=%s context_id=%s remote_message=%s",
+            "[A2A CONTINUATION TRANSFER] target=%s task_id=%s context_id=%s remote_message_length=%s",
             target_agent,
             args.get("task_id"),
             args.get("context_id"),
-            user_msg_raw[:250],
+            len(user_msg_raw),
         )
 
         return LlmResponse(

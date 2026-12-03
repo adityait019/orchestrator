@@ -37,9 +37,10 @@ class PlanningService:
         if not agents:
             return None
 
+        custom_model = os.getenv("NEXUS_MODEL", "").strip()
         deployment = os.getenv("DEPLOYMENT_NAME")
-        if not deployment:
-            logger.warning("Planner skipped: DEPLOYMENT_NAME is not configured")
+        if not custom_model and not deployment:
+            logger.warning("Planner skipped: NEXUS_MODEL / DEPLOYMENT_NAME is not configured")
             return None
 
         request = {
@@ -62,29 +63,49 @@ remote agents. Return JSON only, with this exact shape:
 }
 Use a plan only when a remote agent can materially help. Nexus owns the conversation and will
 compose the final user-facing answer; do not ask the planner to summarize the transcript.
-For a plan, make nodes sequential. Each dependency must refer to an earlier node, and every
-node must list all earlier nodes whose output it needs. In particular, a notification node
-that reports payment or shipping must depend on the payment and shipping nodes, not only the
-order node. Set use_uploaded_files only for nodes that actually need the original files.
-Downstream nodes receive the outputs of every declared dependency automatically. If a required
-user input is missing, keep the node in the plan and let that agent return input-required.
+For a plan, build a topological DAG of nodes and preserve every material operation explicitly requested
+by the user. Do not omit payment, shipping, inventory, notification, totals, or status-update
+steps merely because another step is present. Independent nodes with no dependency between them may
+declare empty depends_on so they can run in parallel; each dependency must refer to an earlier node,
+and every node must list all earlier nodes whose output it needs. In particular, a notification
+node that reports payment or shipping must depend on the payment and shipping nodes, not only
+the order node. Do not pass internal upstream context in node queries; Nexus adds it at runtime.
+Each node query must contain the non-confidential operational fields the remote agent needs.
+Confidential/request-specific values are supplied separately through tool_context metadata; do
+not copy them into the node query, summarize them into the node query, or ask the LLM to repeat
+them. Never write "as mentioned above" for non-confidential fields. Preserve currency codes and
+amounts exactly; do not convert currency symbols or invent values.
+Set use_uploaded_files only for nodes that actually need the original files. Downstream nodes
+receive the outputs of every declared dependency automatically. If a required user input is
+missing, keep the node in the plan and let that agent return input-required.
 Never invent agents or include markdown."""
 
         try:
             # LiteLLM's type stub exposes a stream wrapper even for non-streaming
             # calls; the configured JSON response is the regular completion shape.
-            response: Any = await acompletion(
-                model=f"azure/{deployment}",
-                api_key=os.getenv("AZURE_API_KEY"),
-                api_base=os.getenv("AZURE_API_BASE"),
-                api_version=os.getenv("AZURE_API_VERSION"),
-                messages=[
+            model_name = custom_model or f"azure/{deployment}"
+            completion_kwargs: dict[str, Any] = {
+                "model": model_name,
+                "messages": [
                     {"role": "system", "content": instruction},
                     {"role": "user", "content": json.dumps(request)},
                 ],
-                response_format={"type": "json_object"},
-                temperature=0,
-            )
+                "response_format": {"type": "json_object"},
+                "temperature": 0,
+            }
+            if custom_model:
+                if os.getenv("LITELLM_API_KEY") or os.getenv("AZURE_API_KEY"):
+                    completion_kwargs["api_key"] = os.getenv("LITELLM_API_KEY") or os.getenv("AZURE_API_KEY")
+                if os.getenv("LITELLM_API_BASE") or os.getenv("AZURE_API_BASE"):
+                    completion_kwargs["api_base"] = os.getenv("LITELLM_API_BASE") or os.getenv("AZURE_API_BASE")
+                if os.getenv("AZURE_API_VERSION"):
+                    completion_kwargs["api_version"] = os.getenv("AZURE_API_VERSION")
+            else:
+                completion_kwargs["api_key"] = os.getenv("AZURE_API_KEY")
+                completion_kwargs["api_base"] = os.getenv("AZURE_API_BASE")
+                completion_kwargs["api_version"] = os.getenv("AZURE_API_VERSION")
+
+            response: Any = await acompletion(**completion_kwargs)
             content = response.choices[0].message.content or "{}"
             raw = json.loads(content)
         except Exception:
@@ -119,7 +140,10 @@ Never invent agents or include markdown."""
             dependencies = node.get("depends_on") or []
             if not isinstance(dependencies, list) or any(dep not in known_ids for dep in dependencies):
                 return None
-            query = str(node.get("query") or prompt).strip()
+            # Never fall back to the complete user prompt here.  That would
+            # copy confidential values into the LLM-visible A2A message when
+            # the planner returns an incomplete node.
+            query = str(node.get("query") or "").strip()
             if not query:
                 return None
             validated.append(
@@ -138,7 +162,6 @@ Never invent agents or include markdown."""
             "plan_id": str(uuid.uuid4()),
             "status": "awaiting_approval",
             "summary": str(raw.get("summary") or "Execute the proposed agent plan."),
-            "original_prompt": prompt,
             "uploaded_file_urls": uploaded_file_urls,
             "nodes": validated,
         }

@@ -1,6 +1,8 @@
 # state/state_manager.py
 
+from collections import OrderedDict
 import logging
+import os
 import threading
 from typing import Dict
 
@@ -17,7 +19,8 @@ class StateManager:
 
         # ✅ In-memory cache:
         # (user_id, session_id) -> { scope_key:agent_name : RemoteAgentState }
-        self._inmemory_state: Dict[tuple, Dict[str, RemoteAgentState]] = {}
+        self._inmemory_state: OrderedDict[tuple, Dict[str, RemoteAgentState]] = OrderedDict()
+        self._max_cached_states = int(os.getenv("MAX_CACHED_REMOTE_STATES", "5000"))
         self._inmemory_state_lock = threading.RLock()
 
     # =============================
@@ -60,7 +63,11 @@ class StateManager:
         cache_key = (user_id, session_id)
 
         with self._inmemory_state_lock:
-            if cache_key not in self._inmemory_state:
+            if cache_key in self._inmemory_state:
+                self._inmemory_state.move_to_end(cache_key)
+            else:
+                if len(self._inmemory_state) >= self._max_cached_states:
+                    self._inmemory_state.popitem(last=False)
                 self._inmemory_state[cache_key] = {}
             self._inmemory_state[cache_key][key] = state
 

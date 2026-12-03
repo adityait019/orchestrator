@@ -4,8 +4,10 @@ from google.adk.events.event import Event
 from google.adk.events.event_actions import EventActions
 from google.genai.types import Part, FileData, Content
 from google.adk.sessions.base_session_service import GetSessionConfig
+from collections import OrderedDict
 from typing import Dict, Optional
 import asyncio
+import os
 import uuid
 import mimetypes
 from google.genai.types import Part
@@ -22,8 +24,9 @@ class SessionManager:
         self.app_name = app_name
 
         # Keyed by: f"{user_id}::{session_id}"
-        self.active_sessions: Dict[str, Dict] = {}
-        self._session_locks: Dict[str, asyncio.Lock] = {}
+        self.active_sessions: OrderedDict[str, Dict] = OrderedDict()
+        self._max_active_sessions = int(os.getenv("MAX_ACTIVE_SESSIONS", "5000"))
+        self._session_locks: OrderedDict[str, asyncio.Lock] = OrderedDict()
         self._session_locks_guard = asyncio.Lock()
 
     # -----------------------------
@@ -36,7 +39,20 @@ class SessionManager:
     async def _lock_for(self, user_id: str, session_id: str) -> asyncio.Lock:
         key = self._key(user_id, session_id)
         async with self._session_locks_guard:
-            return self._session_locks.setdefault(key, asyncio.Lock())
+            lock = self._session_locks.get(key)
+            if lock is not None:
+                self._session_locks.move_to_end(key)
+                return lock
+            if len(self._session_locks) >= self._max_active_sessions:
+                for candidate_key in list(self._session_locks.keys()):
+                    candidate = self._session_locks[candidate_key]
+                    if not candidate.locked() and not getattr(candidate, "_waiters", None):
+                        del self._session_locks[candidate_key]
+                        if len(self._session_locks) < self._max_active_sessions:
+                            break
+            lock = asyncio.Lock()
+            self._session_locks[key] = lock
+            return lock
 
     # -----------------------------
     # Core session helpers
@@ -170,8 +186,17 @@ class SessionManager:
 
     def mark_disconnected(self, user_id: str, session_id: str):
         key = self._key(user_id, session_id)
-        if key in self.active_sessions:
-            self.active_sessions[key]["connected"] = False
+        entry = self.active_sessions.get(key)
+        if entry is not None:
+            entry["connected"] = False
+            if not entry.get("last_upload") and not entry.get("tool_context"):
+                self.active_sessions.pop(key, None)
+        if len(self.active_sessions) > self._max_active_sessions:
+            for candidate_key in list(self.active_sessions.keys()):
+                if not self.active_sessions[candidate_key].get("connected"):
+                    del self.active_sessions[candidate_key]
+                    if len(self.active_sessions) <= self._max_active_sessions:
+                        break
 
 
     # ✅ add this

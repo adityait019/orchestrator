@@ -123,7 +123,7 @@ class EventProcessor:
     async def process(self, event, ctx):
 
         inv_ctx = ctx["invocation_ctx"]
-        runtime = inv_ctx.runtimes.get(inv_ctx.active_invocation_id)
+        runtime = inv_ctx.runtimes.get(ctx.get("runtime_invocation_id") or inv_ctx.active_invocation_id)
 
         logger.info(
             "[EVENT START] event_type=%s active_invocation=%s agent=%s",
@@ -376,6 +376,21 @@ class EventProcessor:
         if normalized.text:
             clean = normalized.text.strip()
 
+            # Remote agents often echo the exact request they received. For
+            # plan nodes that request includes the internal dependency block;
+            # showing or persisting that echo creates noisy UI and recursively
+            # nests prior outputs in downstream prompts. Keep actual agent
+            # responses, but discard only an exact request/upstream echo.
+            request_text = str(ctx.get("prompt") or "").strip()
+            is_request_echo = bool(
+                request_text
+                and (
+                    clean == request_text
+                    or clean.startswith(request_text + "\n\nUpstream outputs (use these as input):")
+                    or clean.startswith(request_text + "\n\nOriginal user request (use relevant fields;")
+                )
+            )
+
             try:
                 payload = json.loads(clean)
 
@@ -402,6 +417,9 @@ class EventProcessor:
 
             except Exception:
                 pass
+
+            if is_request_echo:
+                clean = ""
 
             h = self._hash(clean)
 

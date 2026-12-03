@@ -8,20 +8,41 @@ from __future__ import annotations
 
 import asyncio
 import os
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 
 
 class SessionExecutionCoordinator:
-    def __init__(self, max_concurrent_turns: int | None = None):
+    def __init__(
+        self,
+        max_concurrent_turns: int | None = None,
+        max_cached_locks: int | None = None,
+    ):
         limit = max_concurrent_turns or int(os.getenv("MAX_CONCURRENT_TURNS", "20"))
+        self._max_cached_locks = max_cached_locks or int(os.getenv("MAX_CACHED_SESSION_LOCKS", "2000"))
         self._capacity = asyncio.Semaphore(limit)
-        self._locks: dict[tuple[str, str], asyncio.Lock] = {}
+        self._locks: OrderedDict[tuple[str, str], asyncio.Lock] = OrderedDict()
         self._guard = asyncio.Lock()
 
     async def _lock_for(self, user_id: str, session_id: str) -> asyncio.Lock:
         key = (user_id, session_id)
         async with self._guard:
-            return self._locks.setdefault(key, asyncio.Lock())
+            lock = self._locks.get(key)
+            if lock is not None:
+                self._locks.move_to_end(key)
+                return lock
+
+            if len(self._locks) >= self._max_cached_locks:
+                for candidate_key in list(self._locks.keys()):
+                    candidate = self._locks[candidate_key]
+                    if not candidate.locked() and not getattr(candidate, "_waiters", None):
+                        del self._locks[candidate_key]
+                        if len(self._locks) < self._max_cached_locks:
+                            break
+
+            lock = asyncio.Lock()
+            self._locks[key] = lock
+            return lock
 
     @asynccontextmanager
     async def turn(self, user_id: str, session_id: str):

@@ -2,7 +2,6 @@
 import json
 import logging
 import asyncio
-import re
 
 from google.genai.types import Content, Part
 from fastapi import WebSocketDisconnect, HTTPException
@@ -16,6 +15,8 @@ from services.plan_execution_service import PlanExecutionService
 from agents.agent import root_agent
 from services.concurrency import session_execution_coordinator
 from services.context_broker import ContextBroker
+import os
+from auth.deps import get_current_user_from_token
 from services.trace_context import TraceContext
 from observability import trace_span
 
@@ -54,13 +55,10 @@ def _format_input_question(value) -> str:
     return str(value or "Please provide the requested input.")
 
 
-def _redact_log_value(value) -> str:
-    """Remove payment secrets before request data reaches application logs."""
+def _log_message_shape(value) -> str:
+    """Return non-sensitive diagnostics without logging message contents."""
     text = str(value)
-    text = re.sub(r"(?i)(card(?:\s+number)?|pan)\s*[:=]?\s*\d{13,19}", r"\1=[REDACTED]", text)
-    text = re.sub(r"(?i)(cvv|cvc|security\s+code)\s*[:=]?\s*\d{3,4}", r"\1=[REDACTED]", text)
-    text = re.sub(r"(?<!\d)\d{13,19}(?!\d)", "[CARD_REDACTED]", text)
-    return text
+    return f"<message length={len(text)}>"
 
 
 class WebSocketHandler:
@@ -158,12 +156,28 @@ class WebSocketHandler:
             await websocket.close(code=4401)
             return
 
-        user_id = frame.get("user_id")
-        tenant_id = frame.get("tenant_id")
-        token = frame.get("access_token")
-        roles = frame.get("roles", [])
-        
-        await emitter._safe_send({"type": "auth_ok","user_id": user_id, "tenant_id": tenant_id})
+        token = str(frame.get("access_token") or "").strip()
+        if token.lower().startswith("bearer "):
+            token = token[7:].strip()
+
+        dev_auth = os.getenv("DEV_AUTH_ENABLED", "false").strip().lower() == "true"
+        if dev_auth and not token and frame.get("user_id"):
+            user_id = frame.get("user_id")
+            tenant_id = frame.get("tenant_id") or "dev-tenant"
+            roles = frame.get("roles", ["user"])
+        else:
+            try:
+                identity = await get_current_user_from_token(token)
+            except HTTPException:
+                await emitter._safe_send({"type": "auth_failed"})
+                await websocket.close(code=4401)
+                return
+
+            user_id = identity["user_id"]
+            tenant_id = identity["tenant_id"]
+            roles = identity.get("roles", [])
+
+        await emitter._safe_send({"type": "auth_ok", "user_id": user_id, "tenant_id": tenant_id})
         logger.info(
             "WS authenticated: user=%s tenant=%s roles=%s session=%s",
             user_id, tenant_id, roles, session_id,
@@ -185,7 +199,7 @@ class WebSocketHandler:
 
                 try:
                     raw = await websocket.receive_text()
-                    logger.info("Received raw message: %s", _redact_log_value(raw))
+                    logger.info("Received websocket message: %s", _log_message_shape(raw))
                 except WebSocketDisconnect:
                     logger.info("Client disconnected")
                     break
@@ -489,6 +503,15 @@ class WebSocketHandler:
                 )
                 if plan:
                     plan["root_invocation_id"] = root_invocation.id
+                    # Confidential/request-specific values travel through
+                    # protocol metadata, not the LLM-visible node message.
+                    # Remote agents must keep this context out of prompts and
+                    # logs unless a specific tool explicitly needs it.
+                    plan["tool_context"] = {
+                        "user_request": prompt,
+                        "user_id": user_id,
+                        "tenant_id": tenant_id,
+                    }
                     orch_state.plan = plan
                     await self.agent_service.complete_invocation(
                         root_invocation.id,
@@ -523,7 +546,7 @@ class WebSocketHandler:
 
                 await emitter.status("turn_started")
 
-                logger.info("Starting agent loop for prompt: %s", _redact_log_value(prompt))
+                logger.info("Starting agent loop for prompt: %s", _log_message_shape(prompt))
                 # =========================
                 # RUN AGENT LOOP
                 # =========================

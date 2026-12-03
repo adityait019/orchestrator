@@ -24,23 +24,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from services.chat_history_service import chat_history_service
+from auth.deps import get_current_user
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/history", tags=["chat-history"])
-
-
-# ────────────────────────────────────────────────────────────────────────────
-# ✅ Identity from middleware headers
-# ────────────────────────────────────────────────────────────────────────────
-
-def _identity(request: Request) -> dict:
-    uid = request.headers.get("x-user-id", "").strip()
-    tid = request.headers.get("x-tenant-id", "").strip()
-
-    if not uid:
-        raise HTTPException(401, "Authentication required for chat history")
-
-    return {"user_id": uid, "tenant_id": tid or None}
 
 
 # ────────────────────────────────────────────────────────────────────────────
@@ -70,7 +57,7 @@ class _RenameBody(BaseModel):
 async def append_message(
     body: _AppendBody,
     request: Request,
-    identity=Depends(_identity),
+    identity=Depends(get_current_user),
 ):
     session_manager = request.app.state.session_manager
 
@@ -93,7 +80,7 @@ async def append_message(
 # ────────────────────────────────────────────────────────────────────────────
 
 @router.get("/sessions")
-async def list_sessions(identity=Depends(_identity)):
+async def list_sessions(identity=Depends(get_current_user)):
 
     sessions = await chat_history_service.list_sessions(
         user_id=identity["user_id"],
@@ -111,7 +98,7 @@ async def list_sessions(identity=Depends(_identity)):
 async def get_session(
     session_id: str,
     request: Request,
-    identity=Depends(_identity),
+    identity=Depends(get_current_user),
 ):
     session_manager = request.app.state.session_manager
 
@@ -141,7 +128,7 @@ async def get_session(
 async def rename_session(
     session_id: str,
     body: _RenameBody,
-    identity=Depends(_identity),
+    identity=Depends(get_current_user),
 ):
     ok = await chat_history_service.rename_session(
         user_id=identity["user_id"],
@@ -166,7 +153,7 @@ async def rename_session(
 @router.delete("/sessions/{session_id}")
 async def delete_session(
     session_id: str,
-    identity=Depends(_identity),
+    identity=Depends(get_current_user),
 ):
     ok = await chat_history_service.delete_session(
         user_id=identity["user_id"],

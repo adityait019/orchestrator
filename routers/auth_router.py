@@ -1,14 +1,31 @@
-import uuid
-
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from auth.deps import get_current_user
 from pydantic import BaseModel
 from session.session_manager import SessionManager
 from auth.auth_schemas import LoginRequest, LoginResponse
-import json
+
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
-USER_DB_FILE = r"C:\Users\adity\project\orchestrator\auth\user_data.json"
+USER_DB_FILE = Path(__file__).resolve().parent.parent / "auth" / "user_data.json"
+
+
+def _hash_password(password: str, salt: bytes | None = None) -> str:
+    salt_bytes = salt or os.urandom(16)
+    digest = hashlib.scrypt(password.encode("utf-8"), salt=salt_bytes, n=16384, r=8, p=1)
+    return f"scrypt${salt_bytes.hex()}${digest.hex()}"
+
+
+def _verify_password(password: str, stored: str) -> bool:
+    if stored.startswith("scrypt$"):
+        _, salt_hex, digest_hex = stored.split("$", 2)
+        expected = _hash_password(password, bytes.fromhex(salt_hex))
+        return hmac.compare_digest(expected, stored)
+    return hmac.compare_digest(password, stored)
 
 
 @router.post("/signup")
@@ -44,7 +61,7 @@ async def signup(request: Request, login_req: LoginRequest):
     # Add new user
     tenant["users"].append({
         "user_id": login_req.user_id,
-        "password": login_req.password,
+        "password": _hash_password(login_req.password),
         "role": login_req.role,
     })
 
@@ -96,7 +113,7 @@ async def login(login_req: LoginRequest):
     # Search for user in all tenants
     for tenant in tenants:
         for user in tenant["users"]:
-            if user["user_id"] == login_req.user_id and user["password"] == login_req.password:
+            if user["user_id"] == login_req.user_id and _verify_password(login_req.password, user["password"]):
                 # ✅ Successful login
                 return LoginResponse(
                     user_id=user["user_id"],

@@ -14,6 +14,7 @@ from database.models import (
     OrchestrationSession,
     AgentInvocation,
 )
+from auth.deps import verify_admin_token
 
 
 async def get_db():
@@ -21,11 +22,6 @@ async def get_db():
         yield session
 
 
-async def verify_admin_token(x_admin_token: str = Header(...)):
-    MASTER_TOKEN = os.getenv("SECRET_KEY", "super-secret")
-
-    if x_admin_token != MASTER_TOKEN:
-        raise HTTPException(status_code=403, detail="Unauthorized")
     
 
 

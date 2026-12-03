@@ -32,6 +32,7 @@ from schemas.admin import (
 from agents.agent import root_agent
 from services.agent_loader import build_single_agent
 from services.agent_runtime import agent_runtime_lock
+from auth.deps import verify_admin_token
 
 
 logger = logging.getLogger(__name__)
@@ -47,13 +48,6 @@ META_TOOL_TOKEN_PREFIX = "[META:TOOL_TOKENS]"
 async def get_db():
     async with AsyncSessionLocal() as session:
         yield session
-
-
-async def verify_admin_token(x_admin_token: str = Header(...)):
-    MASTER_TOKEN = os.getenv("SECRET_KEY", "super-secret")
-
-    if x_admin_token != MASTER_TOKEN:
-        raise HTTPException(status_code=403, detail="Unauthorized")
 
 
 # -------------------------------------------------------------------

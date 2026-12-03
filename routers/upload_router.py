@@ -52,9 +52,13 @@ UPLOAD_DIR = Path("upload_folder")
 PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "http://localhost:8000")
 
 file_service = FileService(
-    signing_secret=os.getenv("SECRET_KEY", "dev-only-secret"),
+    signing_secret=os.getenv("FILE_SIGNING_SECRET") or os.getenv("SECRET_KEY") or "dev-only-secret",
     base_url=PUBLIC_BASE_URL,
 )
+
+
+def _get_file_service(request: Request) -> FileService:
+    return getattr(request.app.state, "file_service", None) or file_service
 
 artifact_service = ArtifactService(db_session_factory=AsyncSessionLocal)
 
@@ -152,8 +156,9 @@ async def upload_files(
 
         # Generate signed download URLs so the browser can fetch the files
         # back through /files/... without needing a bearer token.
+        active_file_service = _get_file_service(request)
         for f in uploaded_files:
-            f["file_url"] = file_service.make_signed_url(
+            f["file_url"] = active_file_service.make_signed_url(
                 tenant_id=tenant_id,
                 user_id=user_id,
                 session_id=session_id,

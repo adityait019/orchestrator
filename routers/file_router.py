@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from pathlib import Path
 import os
@@ -12,7 +12,7 @@ router = APIRouter(prefix="/files", tags=["Files"])
 
 
 file_service = FileService(
-    signing_secret=os.getenv("SECRET_KEY", "dev-only-secret"),
+    signing_secret=os.getenv("FILE_SIGNING_SECRET") or os.getenv("SECRET_KEY") or "dev-only-secret",
     base_url=os.getenv("PUBLIC_BASE_URL", "http://localhost:8000"),
 )
 FILE_ROOT = Path("upload_folder")
@@ -21,6 +21,7 @@ FILE_ROOT = Path("upload_folder")
     "/{tenant_id}/{user_id}/{session_id}/{file_id}/{filename}"
 )
 async def get_file(
+    request: Request,
     tenant_id: str,
     user_id: str,
     session_id: str,
@@ -29,10 +30,11 @@ async def get_file(
     exp: int = Query(...),
     sig: str = Query(...),
 ):
+    active_file_service = getattr(request.app.state, "file_service", None) or file_service
     # -------------------------------------------------
     # ✅ Verify signed URL
     # -------------------------------------------------
-    if not file_service.verify_sig(
+    if not active_file_service.verify_sig(
         tenant_id=tenant_id,
         user_id=user_id,
         session_id=session_id,

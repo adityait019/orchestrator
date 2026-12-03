@@ -1,18 +1,13 @@
-from fastapi import APIRouter, HTTPException
-import logging 
-from session.session_manager import SessionManager
-from core.config import APP_NAME, DEFAULT_USER
-import os
+from fastapi import APIRouter, Depends, HTTPException, Request
+import logging
 from pydantic import BaseModel
-from core.runner_factory import create_runner
 from google.genai.types import Content, Part
-from memory_management.adk_base_memory.service import DatabaseMemoryService
+
+from auth.deps import get_current_user
+
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/run", tags=["Run Agent"])
 
-# --------------------------------------------------------------------
-# REST endpoint
-# --------------------------------------------------------------------
 
 class AgentRequest(BaseModel):
     prompt: str
@@ -22,37 +17,44 @@ class AgentRequest(BaseModel):
 class AgentResponse(BaseModel):
     response: str
 
-session_manager = SessionManager(db_url=os.getenv("DATABASE_URL","not-present"),app_name=APP_NAME)
-memory_manager=DatabaseMemoryService(db_url=os.getenv("DATABASE_URL","not-present"))
-runner = create_runner(session_manager.session_service,memory_service=memory_manager)
 
 @router.post("/", response_model=AgentResponse)
-async def run_agent(request: AgentRequest):
-    try:
-        session = await session_manager.get_session(user_id=DEFAULT_USER, session_id=request.session_id)
-        if not session:
-            session = await session_manager.create_session(user_id=DEFAULT_USER, session_id=request.session_id)
+async def run_agent(
+    payload: AgentRequest,
+    request: Request,
+    current_user: dict = Depends(get_current_user),
+):
+    session_manager = getattr(request.app.state, "session_manager", None)
+    runner = getattr(request.app.state, "runner", None)
+    if session_manager is None or runner is None:
+        raise HTTPException(status_code=503, detail="Orchestrator runner is not initialized")
 
-        parts = [Part(text=request.prompt)]
+    user_id = current_user["user_id"]
+    try:
+        session = await session_manager.ensure_session(
+            user_id=user_id,
+            session_id=payload.session_id,
+        )
+
+        parts = [Part(text=payload.prompt)]
         user_msg = Content(role="user", parts=parts)
         full_text = ""
 
-
         async for event in runner.run_async(
-            user_id=DEFAULT_USER, session_id=session.id, new_message=user_msg
+            user_id=user_id, session_id=session.id, new_message=user_msg
         ):
             if getattr(event, "text", None):
-                full_text += event.text # type: ignore
-                
+                full_text += event.text  # type: ignore
                 continue
 
             if event.content and event.content.parts:
                 for p in event.content.parts:
                     if getattr(p, "text", None):
-                        full_text += p.text # type: ignore
+                        full_text += p.text  # type: ignore
 
         return AgentResponse(response=full_text)
 
     except Exception as e:
-        logger.exception("Server Error in /agent/run")
+        logger.exception("Server Error in /run")
         raise HTTPException(status_code=500, detail=str(e))
+

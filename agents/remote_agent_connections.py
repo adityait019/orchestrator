@@ -262,10 +262,10 @@ class RemoteServerManager(BaseAgent):
                     continue
 
                 logger.info(
-                    "[A2A CURRENT TRANSFER ARGS] agent=%s args_keys=%s remote_message=%s",
+                    "[A2A CURRENT TRANSFER ARGS] agent=%s args_keys=%s remote_message_length=%s",
                     self.name,
                     list(args.keys()),
-                    str(args.get("_remote_message", ""))[:250],
+                    len(str(args.get("_remote_message", ""))),
                 )
 
                 return args
@@ -317,9 +317,9 @@ class RemoteServerManager(BaseAgent):
 
                 if isinstance(remote_message, str) and remote_message.strip():
                     logger.info(
-                        "[A2A REMOTE MESSAGE FROM CURRENT TRANSFER] agent=%s message=%s",
+                        "[A2A REMOTE MESSAGE FROM CURRENT TRANSFER] agent=%s message_length=%s",
                         self.name,
-                        remote_message[:250],
+                        len(remote_message),
                     )
                     return remote_message.strip()
 
@@ -580,11 +580,11 @@ class RemoteServerManager(BaseAgent):
         task_id, context_id = self._get_remote_continuation_ids(ctx)
 
         logger.info(
-            "[A2A RUN] agent=%s task_id=%s context_id=%s message=%s",
+            "[A2A RUN] agent=%s task_id=%s context_id=%s message_length=%s",
             self.name,
             task_id,
             context_id,
-            user_message[:250],
+            len(user_message),
         )
 
         try:

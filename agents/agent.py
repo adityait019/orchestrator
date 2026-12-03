@@ -35,15 +35,30 @@ MANDATORY:
 some times user may ask to do task for the generated response, then transfer the task to that sub-agent for execution.
 """.strip()
 
-DEPLOYMENT_NAME=os.environ["DEPLOYMENT_NAME"]
-AZURE_API_KEY=os.environ['AZURE_API_KEY']
-AZURE_API_BASE=os.environ['AZURE_API_BASE']
-AZURE_API_VERSION=os.environ['AZURE_API_VERSION']
-MODEL=f"azure/{DEPLOYMENT_NAME}"
-llm = LiteLlm(model=MODEL,
-            api_key=AZURE_API_KEY,
-            api_base=AZURE_API_BASE,
-            api_version=AZURE_API_VERSION)
+def _build_llm() -> LiteLlm:
+    custom_model = os.getenv("NEXUS_MODEL", "").strip()
+    if custom_model:
+        return LiteLlm(
+            model=custom_model,
+            api_key=os.getenv("LITELLM_API_KEY") or os.getenv("AZURE_API_KEY"),
+            api_base=os.getenv("LITELLM_API_BASE") or os.getenv("AZURE_API_BASE"),
+            api_version=os.getenv("AZURE_API_VERSION"),
+        )
+
+    deployment_name = os.getenv("DEPLOYMENT_NAME", "")
+    model = f"azure/{deployment_name}" if deployment_name else "azure/unconfigured"
+    if not deployment_name:
+        logger.warning("DEPLOYMENT_NAME is not set; root_agent LLM calls will fail until configured")
+
+    return LiteLlm(
+        model=model,
+        api_key=os.getenv("AZURE_API_KEY"),
+        api_base=os.getenv("AZURE_API_BASE"),
+        api_version=os.getenv("AZURE_API_VERSION"),
+    )
+
+
+llm = _build_llm()
 
 ## set ENV variables
 # NVIDIA_NIM_API_KEY = os.environ["NVIDIA_NIM_API_KEY"] 

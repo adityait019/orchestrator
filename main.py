@@ -35,6 +35,7 @@ from session.session_manager import SessionManager
 from database.session import AsyncSessionLocal
 from agent_registry.health_monitor import health_check_loop
 from agents.agent import root_agent
+from sqlalchemy import text
 from state.state_manager import StateManager
 from memory_management.adk_base_memory.service import DatabaseMemoryService
 from observability import configure_observability, instrument_fastapi_app, shutdown_observability
@@ -138,18 +139,36 @@ async def health_check():
     return {"status": "ok"}
 
 
+@app.get("/ready", include_in_schema=False)
+async def readiness_check():
+    """Readiness probe verifying database connectivity."""
+    try:
+        async with AsyncSessionLocal() as db:
+            await db.execute(text("SELECT 1"))
+        return {"status": "ready"}
+    except Exception as exc:
+        from fastapi.responses import JSONResponse
+
+        return JSONResponse(
+            status_code=503,
+            content={"status": "not_ready", "detail": str(exc)},
+        )
+
+
 # Core services
 session_manager = SessionManager(db_url=os.getenv("DATABASE_URL","not-present"),app_name=APP_NAME)
 state_manager = StateManager(session_manager=session_manager)
 app.state.session_manager=session_manager
 memory_service=DatabaseMemoryService(db_url=os.getenv("DATABASE_URL","not-provided"))
 runner = create_runner(session_manager.session_service,memory_service)
+app.state.runner = runner
 
 
 file_service = FileService(
-    signing_secret=os.getenv("FILE_SIGNING_SECRET", "dev-only-secret"),
+    signing_secret=os.getenv("FILE_SIGNING_SECRET") or os.getenv("SECRET_KEY") or "dev-only-secret",
     base_url=os.getenv("PUBLIC_BASE_URL", "http://localhost:8000"),
 )
+app.state.file_service = file_service
 
 workflow_service = WorkflowService(AsyncSessionLocal)
 agent_service = AgentExecutionService(AsyncSessionLocal, session_manager.session_service)
@@ -178,4 +197,8 @@ if __name__ == "__main__":
 
     # Pass the already-created app so executing ``python main.py`` does not
     # import this module a second time and duplicate root logging handlers.
-    uvicorn.run(app, host="192.168.1.10", port=8000)
+    uvicorn.run(
+        app,
+        host=os.getenv("HOST", "0.0.0.0"),
+        port=int(os.getenv("PORT", "8000")),
+    )
