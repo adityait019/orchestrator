@@ -12,7 +12,13 @@ class ContextBroker:
     It returns active workflow facts and bounded plan outputs only.
     """
 
-    def build_planner_context(self, *, orchestration_state: Any, prompt: str) -> dict:
+    def build_planner_context(
+        self,
+        *,
+        orchestration_state: Any,
+        prompt: str,
+        memories: list[str] | None = None,
+    ) -> dict:
         state = orchestration_state
         task = getattr(state, "task", None) or {}
         plan = getattr(state, "plan", None) or {}
@@ -24,6 +30,11 @@ class ContextBroker:
                     "agent_name": node.get("agent_name"),
                     "output": self._bounded(node.get("output")),
                 })
+        bounded_memories = [
+            self._bounded(m, limit=400)
+            for m in (memories or [])[:3]
+            if isinstance(m, str) and m.strip()
+        ]
         return {
             "current_request": prompt,
             "active_task": {
@@ -37,6 +48,7 @@ class ContextBroker:
                 "current_node_id": plan.get("current_node_id"),
                 "completed_nodes": nodes,
             } if plan else None,
+            "relevant_memories": bounded_memories,
         }
 
     @staticmethod

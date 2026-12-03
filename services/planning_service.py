@@ -165,3 +165,116 @@ Never invent agents or include markdown."""
             "uploaded_file_urls": uploaded_file_urls,
             "nodes": validated,
         }
+
+    async def replan(
+        self,
+        *,
+        original_plan: dict[str, Any],
+        failed_node: dict[str, Any],
+        error: str,
+        agents: list[Any],
+        context: dict[str, Any] | None = None,
+    ) -> dict[str, Any] | None:
+        """Propose a recovery plan after a planned node fails."""
+        if os.getenv("PLAN_DYNAMIC_REPLAN", "true").strip().lower() != "true":
+            return None
+
+        replan_count = int(original_plan.get("replan_count") or 0)
+        max_replans = int(os.getenv("PLAN_MAX_REPLANS", "1"))
+        if replan_count >= max_replans or not agents:
+            return None
+
+        custom_model = os.getenv("NEXUS_MODEL", "").strip()
+        deployment = os.getenv("DEPLOYMENT_NAME")
+        if not custom_model and not deployment:
+            return None
+
+        completed_outputs = {
+            n["node_id"]: n.get("output")
+            for n in original_plan.get("nodes", [])
+            if n.get("status") == "completed"
+        }
+        remaining_nodes = [
+            {
+                "node_id": n.get("node_id"),
+                "agent_name": n.get("agent_name"),
+                "query": n.get("query"),
+                "depends_on": n.get("depends_on", []),
+            }
+            for n in original_plan.get("nodes", [])
+            if n.get("status") != "completed"
+        ]
+        request = {
+            "original_summary": original_plan.get("summary"),
+            "completed_outputs": completed_outputs,
+            "failed_node": {
+                "node_id": failed_node.get("node_id"),
+                "agent_name": failed_node.get("agent_name"),
+                "query": failed_node.get("query"),
+                "error": error,
+            },
+            "remaining_nodes": remaining_nodes,
+            "uploaded_files": original_plan.get("uploaded_file_urls", []),
+            "agent_catalog": self._catalog(agents),
+            "context": context or {},
+        }
+        instruction = """You are Nexus's recovery planner. A previous plan failed at one node.
+Decide whether a modified plan using available agents can complete the remaining goal.
+Return JSON only with this exact shape:
+{
+  "requires_plan": true|false,
+  "summary": "short user-facing recovery plan summary",
+  "nodes": [{
+    "node_id": "r1", "agent_name": "exact catalog name", "query": "specific instruction",
+    "depends_on": [], "use_uploaded_files": false
+  }]
+}
+Do not repeat already-completed operations unless needed. Never copy confidential values into
+node queries; Nexus injects tool_context metadata separately. Return requires_plan=false if the
+failure is unrecoverable or requires user clarification first."""
+
+        try:
+            model_name = custom_model or f"azure/{deployment}"
+            completion_kwargs: dict[str, Any] = {
+                "model": model_name,
+                "messages": [
+                    {"role": "system", "content": instruction},
+                    {"role": "user", "content": json.dumps(request, default=str)},
+                ],
+                "response_format": {"type": "json_object"},
+                "temperature": 0,
+            }
+            if custom_model:
+                if os.getenv("LITELLM_API_KEY") or os.getenv("AZURE_API_KEY"):
+                    completion_kwargs["api_key"] = os.getenv("LITELLM_API_KEY") or os.getenv("AZURE_API_KEY")
+                if os.getenv("LITELLM_API_BASE") or os.getenv("AZURE_API_BASE"):
+                    completion_kwargs["api_base"] = os.getenv("LITELLM_API_BASE") or os.getenv("AZURE_API_BASE")
+                if os.getenv("AZURE_API_VERSION"):
+                    completion_kwargs["api_version"] = os.getenv("AZURE_API_VERSION")
+            else:
+                completion_kwargs["api_key"] = os.getenv("AZURE_API_KEY")
+                completion_kwargs["api_base"] = os.getenv("AZURE_API_BASE")
+                completion_kwargs["api_version"] = os.getenv("AZURE_API_VERSION")
+
+            response: Any = await acompletion(**completion_kwargs)
+            raw = json.loads(response.choices[0].message.content or "{}")
+        except Exception:
+            logger.exception("Dynamic replanning failed")
+            return None
+
+        recovery = self._validate(
+            raw,
+            agents,
+            list(original_plan.get("uploaded_file_urls", [])),
+            str(original_plan.get("summary") or ""),
+        )
+        if not recovery:
+            return None
+
+        recovery["replan_count"] = replan_count + 1
+        recovery["parent_plan_id"] = original_plan.get("plan_id")
+        if original_plan.get("root_invocation_id") is not None:
+            recovery["root_invocation_id"] = original_plan["root_invocation_id"]
+        if isinstance(original_plan.get("tool_context"), dict):
+            recovery["tool_context"] = dict(original_plan["tool_context"])
+        return recovery

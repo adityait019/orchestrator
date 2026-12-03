@@ -85,9 +85,7 @@ root_agent = LlmAgent(
     after_model_callback=hitl_after_model_callback,
     before_model_callback=hitl_before_model_callback,
     instruction=BASE_INSTRUCTION,
-    # tools=[load_memory_tool]
-    
-
+    tools=[load_memory_tool],
 )
 
 

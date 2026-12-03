@@ -63,7 +63,7 @@ def _log_message_shape(value) -> str:
 
 class WebSocketHandler:
 
-    def __init__(self, runner, session_manager, workflow_service, agent_service, artifact_service, file_service, state_manager):
+    def __init__(self, runner, session_manager, workflow_service, agent_service, artifact_service, file_service, state_manager, memory_service=None):
         self.runner = runner
         self.session_manager = session_manager
         self.workflow = workflow_service
@@ -71,6 +71,7 @@ class WebSocketHandler:
         self.artifact_service = artifact_service
         self.file_service = file_service
         self.state_manager = state_manager
+        self.memory_service = memory_service or getattr(runner, "memory_service", None)
         self.planner = PlanningService()
         self.context_broker = ContextBroker()
         self.plan_executor: PlanExecutionService | None = (
@@ -114,6 +115,41 @@ class WebSocketHandler:
                     **kwargs,
                 )
 
+    async def _sync_session_memory(self, user_id: str, session_id: str) -> None:
+        """Persist ADK session events into long-term memory when configured."""
+        if not self.memory_service or not self.session_manager:
+            return
+        try:
+            session = await self.session_manager.get_session(user_id, session_id)
+            if session is not None:
+                await self.memory_service.add_session_to_memory(session)
+        except Exception:
+            logger.exception("[MEMORY SYNC FAILED]")
+
+    async def _search_scoped_memories(self, user_id: str, query: str) -> list[str]:
+        """Retrieve user-scoped memory snippets for bounded planner context."""
+        if not self.memory_service or not query:
+            return []
+        try:
+            app_name = getattr(self.session_manager, "app_name", "my_agent_app")
+            res = await self.memory_service.search_memory(
+                app_name=app_name,
+                user_id=user_id,
+                query=query,
+            )
+            snippets: list[str] = []
+            for entry in getattr(res, "memories", []) or []:
+                content = getattr(entry, "content", None)
+                parts = getattr(content, "parts", None) or []
+                text = " ".join(p.text for p in parts if getattr(p, "text", None)).strip()
+                if text:
+                    author = getattr(entry, "author", "") or "memory"
+                    snippets.append(f"{author}: {text}")
+            return snippets
+        except Exception:
+            logger.exception("[MEMORY SEARCH FAILED]")
+            return []
+
     async def _save_plan_conversation(self, *, user_id, session_id, prompt, plan, result):
         """Make direct A2A plan turns visible to Nexus's ADK memory."""
         try:
@@ -131,10 +167,82 @@ class WebSocketHandler:
             await self.session_manager.append_conversation_message(
                 user_id, session_id, role="model", text=text
             )
+            await self._sync_session_memory(user_id, session_id)
         except Exception:
             # Chat-history persistence must never terminate an otherwise valid
             # A2A turn; the durable plan state is saved separately.
             logger.exception("[PLAN CHAT HISTORY SAVE FAILED]")
+
+    async def _finalize_plan_turn(
+        self,
+        *,
+        user_id: str,
+        session_id: str,
+        prompt: str,
+        pending_plan: dict,
+        orch_state,
+        invocation_ctx: InvocationContext,
+        emitter: WSEmitter,
+        result: dict,
+        agents: list,
+    ) -> dict:
+        """Emit plan outcome events, optionally propose recovery replan, and persist state."""
+        total_tokens = sum(r.total_tokens or 0 for r in invocation_ctx.runtimes.values())
+        status = pending_plan.get("status")
+        if status == "awaiting_input":
+            node_id = pending_plan.get("current_node_id")
+            node = next((n for n in pending_plan.get("nodes", []) if n.get("node_id") == node_id), {})
+            task_question = (orch_state.task or {}).get("question")
+            await emitter.waiting_for_input(
+                _format_input_question(task_question or node.get("output")),
+                node_id=node_id,
+                agent=node.get("agent_name"),
+                task_id=(orch_state.task or {}).get("task_id"),
+            )
+        elif status == "failed":
+            error = pending_plan.get("error") or "Plan execution failed."
+            failed_node = next((n for n in pending_plan.get("nodes", []) if n.get("status") == "failed"), {})
+            recovery_plan = None
+            if failed_node:
+                recovery_plan = await self.planner.replan(
+                    original_plan=pending_plan,
+                    failed_node=failed_node,
+                    error=str(error),
+                    agents=agents,
+                    context=self.context_broker.build_planner_context(
+                        orchestration_state=orch_state,
+                        prompt=prompt,
+                    ),
+                )
+            if recovery_plan:
+                steps = "\n".join(
+                    f"{index}. {node['agent_name']}: {node['query']}"
+                    for index, node in enumerate(recovery_plan["nodes"], start=1)
+                )
+                await emitter.bot_message(
+                    f"⚠️ Previous step failed: {error}\n\nProposed recovery plan: {recovery_plan['summary']}\n\n{steps}\n\nProceed? (yes/no)",
+                    agent="Nexus",
+                )
+                pending_plan = recovery_plan
+            else:
+                await emitter.bot_message(f"❌ Plan failed: {error}", agent="Nexus")
+                await emitter.plan_failed(
+                    error,
+                    pending_plan.get("nodes"),
+                    total_tokens,
+                )
+        else:
+            await emitter.bot_message("Plan completed.", agent="Nexus")
+            await emitter.plan_completed(
+                result,
+                pending_plan.get("nodes"),
+                total_tokens,
+            )
+        await self._save_plan_conversation(
+            user_id=user_id, session_id=session_id,
+            prompt=prompt, plan=pending_plan, result=result,
+        )
+        return pending_plan
 
     async def handle(self, websocket, session_id: str):
 
@@ -307,6 +415,7 @@ class WebSocketHandler:
                         await emitter.done()
                         continue
                     try:
+                        agents_snapshot = list(root_agent.sub_agents)
                         invocation_ctx.root_invocation_id = int(pending_plan["root_invocation_id"])
                         result = await self._execute_plan_turn(
                             user_id=user_id,
@@ -314,40 +423,22 @@ class WebSocketHandler:
                             plan=pending_plan,
                             root_invocation_id=invocation_ctx.root_invocation_id,
                             workflow_id=workflow.session_id,
-                            agents=list(root_agent.sub_agents),
+                            agents=agents_snapshot,
                             processor=processor,
                             invocation_ctx=invocation_ctx,
                             tenant_id=tenant_id,
                             resume_input=prompt,
                         )
-                        if pending_plan.get("status") == "awaiting_input":
-                            node_id = pending_plan.get("current_node_id")
-                            node = next((n for n in pending_plan.get("nodes", []) if n.get("node_id") == node_id), {})
-                            task_question = (orch_state.task or {}).get("question")
-                            await emitter.waiting_for_input(
-                                _format_input_question(task_question or node.get("output")),
-                                node_id=node_id,
-                                agent=node.get("agent_name"),
-                                task_id=(orch_state.task or {}).get("task_id"),
-                            )
-                        elif pending_plan.get("status") == "failed":
-                            error = pending_plan.get("error") or "Plan execution failed."
-                            await emitter.bot_message(f"❌ Plan failed: {error}", agent="Nexus")
-                            await emitter.plan_failed(
-                                error,
-                                pending_plan.get("nodes"),
-                                sum(r.total_tokens or 0 for r in invocation_ctx.runtimes.values()),
-                            )
-                        else:
-                            await emitter.bot_message("Plan completed.", agent="Nexus")
-                            await emitter.plan_completed(
-                                result,
-                                pending_plan.get("nodes"),
-                                sum(r.total_tokens or 0 for r in invocation_ctx.runtimes.values()),
-                            )
-                        await self._save_plan_conversation(
-                            user_id=user_id, session_id=session_id,
-                            prompt=prompt, plan=pending_plan, result=result,
+                        pending_plan = await self._finalize_plan_turn(
+                            user_id=user_id,
+                            session_id=session_id,
+                            prompt=prompt,
+                            pending_plan=pending_plan,
+                            orch_state=orch_state,
+                            invocation_ctx=invocation_ctx,
+                            emitter=emitter,
+                            result=result,
+                            agents=agents_snapshot,
                         )
                     except Exception as exc:
                         logger.exception("[PLAN RESUME ERROR]")
@@ -364,6 +455,7 @@ class WebSocketHandler:
                     answer = prompt.lower().strip()
                     if answer in {"yes", "y", "approve", "proceed"}:
                         try:
+                            agents_snapshot = list(root_agent.sub_agents)
                             pending_plan["status"] = "running"
                             invocation_ctx.root_invocation_id = int(pending_plan["root_invocation_id"])
                             result = await self._execute_plan_turn(
@@ -372,39 +464,21 @@ class WebSocketHandler:
                                 plan=pending_plan,
                                 root_invocation_id=invocation_ctx.root_invocation_id,
                                 workflow_id=workflow.session_id,
-                                agents=list(root_agent.sub_agents),
+                                agents=agents_snapshot,
                                 processor=processor,
                                 invocation_ctx=invocation_ctx,
                                 tenant_id=tenant_id,
                             )
-                            if pending_plan.get("status") == "awaiting_input":
-                                node_id = pending_plan.get("current_node_id")
-                                node = next((n for n in pending_plan.get("nodes", []) if n.get("node_id") == node_id), {})
-                                task_question = (orch_state.task or {}).get("question")
-                                await emitter.waiting_for_input(
-                                    _format_input_question(task_question or node.get("output")),
-                                    node_id=node_id,
-                                    agent=node.get("agent_name"),
-                                    task_id=(orch_state.task or {}).get("task_id"),
-                                )
-                            elif pending_plan.get("status") == "failed":
-                                error = pending_plan.get("error") or "Plan execution failed."
-                                await emitter.bot_message(f"❌ Plan failed: {error}", agent="Nexus")
-                                await emitter.plan_failed(
-                                    error,
-                                    pending_plan.get("nodes"),
-                                    sum(r.total_tokens or 0 for r in invocation_ctx.runtimes.values()),
-                                )
-                            else:
-                                await emitter.bot_message("Plan completed.", agent="Nexus")
-                                await emitter.plan_completed(
-                                    result,
-                                    pending_plan.get("nodes"),
-                                    sum(r.total_tokens or 0 for r in invocation_ctx.runtimes.values()),
-                                )
-                            await self._save_plan_conversation(
-                                user_id=user_id, session_id=session_id,
-                                prompt=prompt, plan=pending_plan, result=result,
+                            pending_plan = await self._finalize_plan_turn(
+                                user_id=user_id,
+                                session_id=session_id,
+                                prompt=prompt,
+                                pending_plan=pending_plan,
+                                orch_state=orch_state,
+                                invocation_ctx=invocation_ctx,
+                                emitter=emitter,
+                                result=result,
+                                agents=agents_snapshot,
                             )
                         except Exception as exc:
                             logger.exception("[PLAN EXECUTION ERROR]")
@@ -492,6 +566,7 @@ class WebSocketHandler:
                     and getattr(part.file_data, "file_uri", None)
                 ]
 
+                memories = await self._search_scoped_memories(user_id, prompt)
                 plan = await self.planner.create_plan(
                     prompt=prompt,
                     agents=list(root_agent.sub_agents),
@@ -499,6 +574,7 @@ class WebSocketHandler:
                     context=self.context_broker.build_planner_context(
                         orchestration_state=orch_state,
                         prompt=prompt,
+                        memories=memories,
                     ),
                 )
                 if plan:
@@ -629,6 +705,7 @@ class WebSocketHandler:
                         state=invocation_ctx.orch_state
                     )
 
+                await self._sync_session_memory(user_id, session_id)
                 await emitter.done()
 
 

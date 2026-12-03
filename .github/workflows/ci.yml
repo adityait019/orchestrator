@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --dev
+
+      - name: Syntax check
+        run: uv run python -m compileall -q agents api auth cli core database memory_management observability routers schemas services session state tests tools utils websocket main.py
+
+      - name: Lint with ruff
+        run: uv run ruff check agents api auth cli core database memory_management observability routers schemas services session state tests tools utils websocket main.py
+
+      - name: Run unit tests
+        run: uv run python -m unittest discover -s tests -v
